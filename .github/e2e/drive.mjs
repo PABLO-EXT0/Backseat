@@ -131,6 +131,18 @@ const [x1, y1, x2, y2] = found.slice(1).map(Number);
 sh(`input tap ${(x1 + x2) >> 1} ${(y1 + y2) >> 1}`);
 await sleep(4000);
 assert.equal(connections(), '', 'something stayed connected after the mic was turned off while away');
+// Back within five minutes it reconnects by itself; after more, it stays locked.
+const back = () => sh(`monkey -p ${APP} -c android.intent.category.LAUNCHER 1`);
+back();
+await until(`st.link === 'on'`, 'reconnecting on the way back', 40);
+sh('input keyevent 3');
+await sleep(5 * 60_000 + 15_000);
+assert.equal(connections(), '', 'something stayed connected while away');
+back();
+await sleep(8000);
+shot('11-back-after-5-minutes');
+assert.equal(await js(`st.link`), 'off', 'the app did not lock after five minutes away');
+assert.equal(connections(), '', 'the app connected again without the fingerprint');
 console.log('all checks passed');
 socket.onclose = null;
 socket.close();
