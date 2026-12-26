@@ -45,9 +45,9 @@ const act = action => send({ t: 'action', action });
 function tip(t, bad) { const e = $('.tip', root); e.textContent = t; e.classList.add('up'); tipT = 2.200; FX.tip(bad); }
 function sync() {
   const on = st.link === 'on', s = root.dataset; s.link = st.link; root.classList.toggle('land', L); root.classList.toggle('kb', st.kb); root.classList.toggle('read', st.read);
-  const slow = on && st.delay > 350;
-  $('.st b', root).textContent = on ? (slow ? 'Slow link' : 'Home Wi-Fi') : 'Backseat';
-  $('.st span', root).textContent = on ? (slow ? `${st.delay} ms behind` : `straight to ${st.name || 'the laptop'}`) : st.link === 'join' ? 'opening your laptop' : st.link === 'lost' ? 'link lost, trying again' : st.link === 'unpaired' ? 'not paired yet' : 'your laptop, from here';
+  const slow = on && st.delay > 350, away = on && st.away; s.away = away;
+  $('.st b', root).textContent = on ? (slow ? 'Slow link' : away ? 'Away from home' : 'Home Wi-Fi') : 'Backseat';
+  $('.st span', root).textContent = on ? (slow ? `${st.delay} ms behind` : away ? 'via your server' : `straight to ${st.name || 'the laptop'}`) : st.link === 'join' ? 'opening your laptop' : st.link === 'lost' ? 'link lost, trying again' : st.link === 'unpaired' ? 'not paired yet' : 'your laptop, from here';
   $('.open', root).hidden = !(st.link === 'off' || st.link === 'join'); $('.bye', root).hidden = !(on || st.link === 'lost' || st.link === 'join'); $('.pair', root).hidden = st.link !== 'unpaired';
   for (const q of ['.pad', '.scr', '.keys', '.wheel', '.dock']) $(q, root).toggleAttribute('inert', !on); $('.drawer', root).toggleAttribute('inert', !st.kb);
   for (const b of root.querySelectorAll('[data-k]')) { const k = b.dataset.k, p = k === 'keys' ? st.kb : k === 'full' ? L : !!st[k]; b.setAttribute('aria-pressed', p); if (k === 'full') b.innerHTML = icon(L ? 'out' : 'full') + `<em>${L ? 'Leave' : 'Full'}</em>`; if (k === 'mic') $('em', b).textContent = st.mic ? 'Mic is on' : 'Mic'; if (k === 'sound') $('em', b).textContent = st.sound ? 'Sound on' : 'Sound'; }
@@ -175,7 +175,7 @@ function picture(t) {
 window.BS = {
   state(m) {
     const was = st.link, mic = st.mic, sound = st.sound; if (m.width) { laptop.w = m.width; laptop.h = m.height; D.h = D.w * m.height / m.width; }
-    if (m.link !== undefined) st.link = m.link; if (m.mic !== undefined) st.mic = m.mic; if (m.sound !== undefined) st.sound = m.sound;
+    if (m.link !== undefined) st.link = m.link; if (m.mic !== undefined) st.mic = m.mic; if (m.sound !== undefined) st.sound = m.sound; if (m.away !== undefined) st.away = m.away;
     if (st.link !== was) { if (st.link === 'join') st.joinT = 0; if (st.link === 'on') { st.joined = 0; heldSent = 0; holdMods(); buzz(25); } if (was === 'on') drop(); if (st.link === 'off' || st.link === 'unpaired') { if (st.full) { st.full = false; N.full(false); } } }
     size(); if (st.link !== was) FX.link(was, st.link); if (st.mic !== mic) FX.mic(st.mic); if (st.sound !== sound) FX.sound(st.sound); if (m.why) tip(m.why, st.link !== 'on' && was !== 'unpaired');
   },

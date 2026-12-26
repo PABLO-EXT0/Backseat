@@ -1,7 +1,7 @@
 package space.vortexmc.remote
 
+import org.json.JSONObject
 import java.io.IOException
-import java.net.Socket
 import java.util.concurrent.LinkedBlockingDeque
 import java.util.concurrent.TimeUnit
 import javax.net.ssl.KeyManager
@@ -13,6 +13,8 @@ private const val SILENT_LIMIT_MS = 10_000
 /** What the app is told. Calls come on background threads. */
 interface Events {
     fun state(state: State) {}
+    /** The laptop said how to reach it from away, or with null that it no longer can be. */
+    fun relay(relay: Relay?) {}
     /** How long the last ping took to come back. */
     fun delay(milliseconds: Long) {}
     fun clipboard(text: String) {}
@@ -35,7 +37,8 @@ interface Events {
 
 sealed interface State {
     data object Connecting : State
-    data class Ready(val laptopName: String) : State
+    /** [away]: through the relay and not straight over the home network. */
+    data class Ready(val laptopName: String, val away: Boolean = false) : State
     /** Trying again. Anything held in the UI should be let go. */
     data object Lost : State
     /** Trying again will not help: `not_paired` or `version`. */
@@ -45,11 +48,11 @@ sealed interface State {
 /**
  * The phone's whole side of the link. Nothing here blocks the caller.
  *
- * [dial] makes the byte stream: directly on the home network, or through a relay.
+ * [reach] makes the byte streams: directly on the home network, or through a relay.
  * [code] is the pairing code from the QR, used until the laptop has accepted it.
  */
 class Session(
-    private val dial: () -> Socket,
+    private val reach: Reach,
     private val fingerprint: String,
     private val keys: Array<KeyManager>,
     private val phoneName: String,
@@ -59,26 +62,35 @@ class Session(
     private val commands = LinkedBlockingDeque<(Link) -> Unit>(256)
     @Volatile private var closed = false
     @Volatile private var control: Link? = null
+    /** Whether the control connection goes through the relay. The others try that way first then. */
+    @Volatile private var away = false
     private var screen: Stream? = null
     private var mic: MicStream? = null
     private var speaker: Stream? = null
     private val controlThread = thread(name = "remote-control") { runControl() }
 
-    private fun open(role: Role): Link =
-        Link.open(dial(), fingerprint, keys, role, phoneName, synchronized(this) { code })
+    /** The link, and whether it went through the relay. Control always tries home first. */
+    private fun open(role: Role): Pair<Link, Boolean> =
+        reach.open(awayFirst = role != Role.CONTROL && away) { socket ->
+            // Little room for the mic to queue up in on a slow link: late sound is no use.
+            if (role == Role.MIC) socket.sendBufferSize = 16 * 1024
+            Link.open(socket, fingerprint, keys, role, phoneName, synchronized(this) { code })
+        }
 
     private fun runControl() {
         var wait = 500L
         while (!closed) {
             events.state(State.Connecting)
             try {
-                open(Role.CONTROL).use { link ->
+                val (opened, relayed) = open(Role.CONTROL)
+                away = relayed
+                opened.use { link ->
                     synchronized(this) { code = null }
                     // What was asked for while away is stale by now.
                     commands.clear()
                     control = link
                     wait = 500L
-                    events.state(State.Ready(link.laptopName))
+                    events.state(State.Ready(link.laptopName, relayed))
                     serve(link)
                 }
             } catch (refused: Refused) {
@@ -113,6 +125,7 @@ class Session(
                     when (message.getString("t")) {
                         "pong" -> synchronized(sent) { sent.remove(message.getLong("id")) }
                             ?.let { events.delay((System.nanoTime() - it) / 1_000_000) }
+                        "relay" -> takeRelay(message)
                         "clipboard" -> events.clipboard(message.getString("text"))
                         "window" -> if (message.getDouble("width") > 0) {
                             events.window(
@@ -144,6 +157,15 @@ class Session(
         }
     }
 
+    /** With no fields there is none. Fields that make no sense change nothing. */
+    private fun takeRelay(message: JSONObject) {
+        val relay = if (!message.has("host")) null else {
+            Relay.of(message.optString("host"), message.optInt("port"), message.optString("key")) ?: return
+        }
+        reach.relay = relay
+        events.relay(relay)
+    }
+
     /**
      * Runs on the sending thread, in order: `send { it.key("s", 8) }`. Dropped
      * when the laptop is not connected.
@@ -162,7 +184,7 @@ class Session(
 
         fun run(body: (Link) -> Unit) = thread(name = "remote-${role.name.lowercase()}") {
             try {
-                open(role).use {
+                open(role).first.use {
                     link = it
                     if (!stopped) body(it)
                 }
