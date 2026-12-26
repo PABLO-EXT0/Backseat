@@ -1,7 +1,7 @@
 //! The server as it runs in the background, with or without a terminal.
 
 use std::fs::Metadata;
-use std::net::UdpSocket;
+use std::net::Ipv4Addr;
 use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -12,6 +12,7 @@ use tokio::io::{AsyncBufReadExt, BufReader};
 use tokio::net::TcpListener;
 use tokio::signal::unix::{SignalKind, signal};
 
+use crate::host;
 use crate::identity::Identity;
 use crate::linux::Linux;
 use crate::local;
@@ -40,18 +41,59 @@ pub fn port() -> Result<u16> {
     }
 }
 
-/// The address this laptop has on the home network. Nothing is sent.
+/// The addresses this laptop has on the home network. A VPN's own address is left
+/// out: asking the system which address it sends from would give that one, and a
+/// phone on the same Wi-Fi can't reach it.
 fn addresses() -> Vec<String> {
-    let found = || {
-        let socket = UdpSocket::bind("0.0.0.0:0").ok()?;
-        socket.connect("192.0.2.1:9").ok()?;
-        Some(format!(
-            "{}:{}",
-            socket.local_addr().ok()?.ip(),
-            port().ok()?
-        ))
+    let Ok(port) = port() else {
+        return Vec::new();
     };
-    found().into_iter().collect()
+    let listed = host::command("ip")
+        .args(["-o", "-4", "addr", "show", "up", "scope", "global"])
+        .output()
+        .map(|o| String::from_utf8_lossy(&o.stdout).into_owned())
+        .unwrap_or_default();
+    let net = Path::new("/sys/class/net");
+    home_addresses(
+        &listed,
+        |name| net.join(name).join("device").exists(),
+        |name| net.join(name).join("tun_flags").exists(),
+    )
+    .into_iter()
+    .map(|ip| format!("{ip}:{port}"))
+    .collect()
+}
+
+/// Picks from the output of `ip -o -4 addr show`: the network cards, or where
+/// there is none (a bridge holds the address) whatever is not a tunnel or a
+/// network of containers and virtual machines.
+fn home_addresses(
+    listed: &str,
+    card: impl Fn(&str) -> bool,
+    tunnel: impl Fn(&str) -> bool,
+) -> Vec<Ipv4Addr> {
+    let all: Vec<(&str, Ipv4Addr)> = listed
+        .lines()
+        .filter_map(|line| {
+            let mut words = line.split_whitespace().skip(1);
+            let name = words.next()?.split('@').next()?;
+            words.find(|w| *w == "inet")?;
+            let ip = words.next()?.split('/').next()?.parse().ok()?;
+            Some((name, ip))
+        })
+        .collect();
+    let pick = |wanted: &dyn Fn(&str) -> bool| -> Vec<Ipv4Addr> {
+        all.iter()
+            .filter(|(name, _)| wanted(name) && !tunnel(name))
+            .map(|(_, ip)| *ip)
+            .collect()
+    };
+    let cards = pick(&card);
+    if !cards.is_empty() {
+        return cards;
+    }
+    const VIRTUAL: [&str; 7] = ["docker", "br-", "virbr", "veth", "tailscale", "wg", "ppp"];
+    pick(&|name| !VIRTUAL.iter().any(|start| name.starts_with(start)))
 }
 
 /// Not every Hyprland or Sway session tells systemd about itself, so wait for
@@ -228,5 +270,28 @@ mod tests {
         std::fs::remove_file(&app).unwrap();
         assert_eq!(own_file(&app, started), Own::Gone);
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+}
+
+#[cfg(test)]
+mod address_tests {
+    use super::home_addresses;
+
+    const LISTED: &str = "\
+2: wlan0    inet 192.168.1.23/24 brd 192.168.1.255 scope global dynamic wlan0\\ valid_lft 100sec
+5: underpass    inet 172.19.0.1/30 brd 172.19.0.3 scope global underpass\\ valid_lft forever
+6: docker0    inet 172.17.0.1/16 scope global docker0\\ valid_lft forever
+";
+
+    #[test]
+    fn gives_the_wifi_address_and_not_the_vpns() {
+        let found = home_addresses(LISTED, |n| n == "wlan0", |n| n == "underpass");
+        assert_eq!(found, [std::net::Ipv4Addr::new(192, 168, 1, 23)]);
+    }
+
+    #[test]
+    fn without_a_card_leaves_out_tunnels_and_containers() {
+        let found = home_addresses(LISTED, |_| false, |n| n == "underpass");
+        assert_eq!(found, [std::net::Ipv4Addr::new(192, 168, 1, 23)]);
     }
 }

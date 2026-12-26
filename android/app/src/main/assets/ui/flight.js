@@ -26,7 +26,7 @@ LOOKS.flight = (() => {
   /* the plastic shade of the window seat */
   function shutter(x, y, w, hh, k) { if (k < .006) return; const b = y + hh * k; c.fillStyle = down(['#2c2f36', '#444852'], b - hh, b); c.fillRect(x, y, w, b - y); c.fillStyle = '#0002'; for (let q = b - 40; q > y; q -= 22) c.fillRect(x, q, w, 2); c.fillStyle = '#5a5e68'; c.fillRect(x, b - 8, w, 8); blob(x + w / 2 - 24, b - 20, 48, 7, 4, '#1c1e23'); }
   const hold = () => { if (st.link === 'off' || st.link === 'join') ring(R.ox, R.oy, 49, st.link === 'join' ? 1 : st.hold, '#f3cf63', 6); };
-  function idle(t) { c.fillStyle = down(['#12282f', '#0b171c'], V.y, V.y + V.h); c.fillRect(V.x, V.y, V.w, V.h); c.setLineDash([3, 10]); c.strokeStyle = '#f3cf63'; c.lineWidth = 3; c.lineCap = 'round'; c.beginPath(); c.arc(V.x + V.w / 2, V.y + V.h * .98, V.w * .5, Math.PI * 1.340, Math.PI * 1.660); c.stroke(); c.setLineDash([]); poster(...(st.link === 'lost' ? ['Link lost', 'Trying again'] : st.link === 'unpaired' ? ['Boarding', 'Pair your laptop first'] : FX.landed ? ['Landed', 'See you soon'] : ['Next stop: your laptop', 'Hold to take off'])); if (st.link === 'lost') belt(t); if (L) hold(); }
+  function idle(t) { c.fillStyle = down(['#12282f', '#0b171c'], V.y, V.y + V.h); c.fillRect(V.x, V.y, V.w, V.h); c.setLineDash([3, 10]); c.strokeStyle = '#f3cf63'; c.lineWidth = 3; c.lineCap = 'round'; c.beginPath(); c.arc(V.x + V.w / 2, V.y + V.h * .98, V.w * .5, Math.PI * 1.340, Math.PI * 1.660); c.stroke(); c.setLineDash([]); poster(...(st.link === 'lost' ? ['Link lost', 'Trying again'] : st.link === 'unpaired' ? ['Boarding', 'Pair your laptop first'] : FX.landed ? ['Landed', 'See you soon'] : ['Next stop: your laptop', 'Tap to take off'])); if (st.link === 'lost') belt(t); if (L) hold(); }
   /* the seat belt sign, lit while the link is gone, and a plane going round and waiting */
   function belt(t) {
     const x = V.x + V.w / 2, y = V.y + V.h * .2, on = still || t % 1.100 < .7; glow(x, y, 54, '#ffb43d', on ? .5 : 0); blob(x - 34, y - 20, 68, 40, 9, on ? '#5a3c08' : '#22201c'); c.strokeStyle = on ? '#ffd36a' : '#6b665c'; c.lineWidth = 3; c.lineCap = 'round'; c.beginPath(); c.arc(x - 6, y - 9, 4, 0, TAU); c.moveTo(x - 10, y - 1); c.lineTo(x - 8, y + 10); c.lineTo(x + 10, y + 10); c.moveTo(x - 14, y + 3); c.lineTo(x + 14, y - 3); c.stroke();
@@ -40,5 +40,5 @@ LOOKS.flight = (() => {
     const n = Math.max(1, 3 - Math.floor(k / .45)), f = k < 1.350 ? k % .45 / .45 : 1, grow = still ? 1 : 1 + .7 * (1 - Math.min(1, f * 3.500)); c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#fff0d8'; c.font = `${V.h * .3 * grow}px League, Impact, sans-serif`; c.fillText(n, x, V.y + V.h * .26); c.textAlign = 'left'; c.textBaseline = 'alphabetic'; ring(x, V.y + V.h * .26, V.h * .2, f, '#f3cf63', 4);
   }
   function arrive() { fx = -60; fy = R.oy || 0; trail = []; }
-  return { hint: 'Hold to take off', back, front, idle, join, arrive };
+  return { hint: 'Tap to take off', back, front, idle, join, arrive };
 })();
