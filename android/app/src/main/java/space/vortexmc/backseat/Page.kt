@@ -23,6 +23,8 @@ class Page(context: Context, private val typed: (String) -> Unit, private val pr
             requestFocus()
             manager.restartInput(this)
             manager.showSoftInput(this, 0)
+            // The web view closes a keyboard it did not ask for as the page redraws, so ask again after.
+            for (wait in longArrayOf(150, 450)) postDelayed({ if (toLaptop) manager.showSoftInput(this, 0) }, wait)
         } else {
             manager.restartInput(this)
             manager.hideSoftInputFromWindow(windowToken, 0)
