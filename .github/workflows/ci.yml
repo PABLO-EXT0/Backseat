@@ -87,6 +87,17 @@ jobs:
     needs: android
     runs-on: ubuntu-24.04
     timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { try: a, API: "36", GPU: swiftshader_indirect, ARGS: "-feature -Vulkan -memory 4096" }
+          - { try: b, API: "34", GPU: swiftshader_indirect, ARGS: "-feature -Vulkan -memory 4096" }
+          - { try: c, API: "35", GPU: guest, ARGS: "-memory 4096" }
+    env:
+      API: ${{ matrix.API }}
+      GPU: ${{ matrix.GPU }}
+      EMULATOR_ARGS: ${{ matrix.ARGS }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -120,6 +131,6 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: always()
         with:
-          name: backseat-e2e
+          name: backseat-e2e-${{ matrix.try }}
           path: e2e-out
           retention-days: 7

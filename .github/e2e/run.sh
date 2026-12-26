@@ -37,9 +37,12 @@ adb install -r "$APK"
 adb shell pm grant space.vortexmc.backseat.debug android.permission.RECORD_AUDIO
 adb shell pm grant space.vortexmc.backseat.debug android.permission.POST_NOTIFICATIONS
 adb logcat -c
+# Kept as it comes, so that it survives if the emulator dies.
+adb logcat -v time >"$OUT/logcat.txt" 2>&1 &
 status=0
 LINK="$LINK" HOST="$ROOT/target/debug/phone-remote-host" OUT="$OUT" TYPED="$WORK/typed.txt" node "$ROOT/.github/e2e/drive.mjs" || status=$?
-timeout 60 adb logcat -d >"$OUT/logcat.txt" || true
+sudo dmesg | tail -n 60 >"$OUT/dmesg.txt" || true
+pgrep -af qemu >"$OUT/emulator-process.txt" || echo "the emulator process is gone" >"$OUT/emulator-process.txt"
 cp "$RUNNER_TEMP/emulator.log" "$OUT/" || true
 # The pairing code is spent, but it has no business in an uploaded log.
 sed -i 's/code=[A-Za-z0-9_-]*/code=…/g' "$WORK/host.log"
