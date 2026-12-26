@@ -1,0 +1,6 @@
+target/
+android-link/build/
+android-link/.gradle/
+android-link/.kotlin/
+node_modules/
+/android/.gradle/

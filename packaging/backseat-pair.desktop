@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Backseat: pair a phone
+Comment=Show the code your phone scans
+Exec=@BIN@
+Terminal=true
+Categories=Utility;
