@@ -23,6 +23,7 @@ tools/e2e.sh                                # phone code against laptop side, in
 In the laptop app open "Use it away from home", enter your server's address, SSH port, user and
 password (or leave it empty to use your SSH key) and press "Set it up". The server needs Linux with
 systemd, on x86_64 or aarch64. Phones learn the server the next time they connect at home.
+With Underpass on the same laptop, its servers are listed there: pick one and type only the login.
 
 Not done: the webcam, more than one screen.
 

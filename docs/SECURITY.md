@@ -29,6 +29,9 @@ that wrote the code. **An independent review is still needed before any release.
   own commands: pairing code, phone list and removal, background on or off,
   updates, the two below, and "Use it away from home". Phone names are shown
   as plain text.
+- "Use it away from home" reads the server list Underpass keeps for other apps
+  (`vortexmc-apps/underpass-servers.json` in the user's data folder): names and
+  addresses, shown as plain text. It only fills in the address field.
 - Two things ask for the password (`pkexec`), only when pressed: opening the
   firewall (ufw or firewalld, port 47810, home network addresses only) and
   installing missing sound tools. Both run fixed text.

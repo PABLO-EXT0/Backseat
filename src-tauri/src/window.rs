@@ -6,7 +6,7 @@ use serde::Serialize;
 use tauri::{Emitter, Manager};
 
 use crate::setup::{self, Places};
-use crate::{VERSION, away, reply, update};
+use crate::{VERSION, away, reply, underpass, update};
 
 #[derive(Serialize)]
 struct Overview {
@@ -129,6 +129,11 @@ async fn away_status() -> Result<away::Status, Wrong> {
 }
 
 #[tauri::command]
+fn away_servers() -> Vec<underpass::Server> {
+    underpass::list()
+}
+
+#[tauri::command]
 async fn away_set_up(app: tauri::AppHandle, server: away::Server) -> Result<Option<String>, Wrong> {
     Ok(away::set_up(&away::Here::new()?, &server, &steps(app)).await?)
 }
@@ -181,6 +186,7 @@ pub fn run() {
             allow_firewall,
             install_sound,
             away_status,
+            away_servers,
             away_set_up,
             away_remove,
             away_forget,
