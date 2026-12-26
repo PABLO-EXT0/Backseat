@@ -21,6 +21,9 @@ class Laptop(context: Context) {
 
     val paired get() = saved.contains("fingerprint")
 
+    /** A code was read, and the laptop has not yet accepted this phone. */
+    val waiting get() = saved.contains("code")
+
     /** A new QR code or link. It replaces the laptop paired before. */
     fun pair(link: PairingLink) {
         saved.edit()

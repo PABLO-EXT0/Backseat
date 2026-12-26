@@ -44,6 +44,11 @@ class MainActivity : Activity(), Remote.Screen {
     private lateinit var page: Page
     private var ready = false
     private var keyboardHeight = 0
+    private var resumed = false
+    /** The fingerprint prompt is up. */
+    private var asking = false
+    /** The window has just come up or back, so the prompt opens without a tap, once. */
+    private var mayAsk = true
 
     private val noKeyboard = Runnable { tell("ime", 0) }
 
@@ -139,8 +144,27 @@ class MainActivity : Activity(), Remote.Screen {
         Remote.watch(true)
     }
 
+    override fun onResume() {
+        super.onResume()
+        resumed = true
+        askUnasked()
+    }
+
+    override fun onPause() {
+        super.onPause()
+        resumed = false
+    }
+
+    private fun askUnasked() {
+        if (!ready || !resumed || !mayAsk || !laptop.paired || !Remote.locked) return
+        mayAsk = false
+        unlock()
+    }
+
     override fun onStop() {
         super.onStop()
+        // The screen lock's own page stops this window too; that is not leaving.
+        if (!asking) mayAsk = true
         tell("release", null)
         // A mic with no notification would listen out of sight with no way to see or stop it.
         Remote.left(this, mayKeepMic = notificationShows())
@@ -168,17 +192,21 @@ class MainActivity : Activity(), Remote.Screen {
             Remote.connect(this)
             return
         }
+        if (asking) return
+        asking = true
         BiometricPrompt.Builder(this)
             .setTitle("Open your laptop")
             .setAllowedAuthenticators(Authenticators.BIOMETRIC_STRONG or Authenticators.DEVICE_CREDENTIAL)
             .build()
             .authenticate(CancellationSignal(), mainExecutor, object : BiometricPrompt.AuthenticationCallback() {
                 override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
+                    asking = false
                     Remote.unlock()
                     Remote.connect(this@MainActivity)
                 }
 
                 override fun onAuthenticationError(code: Int, message: CharSequence) {
+                    asking = false
                     // A phone with no screen lock has nothing to ask for.
                     if (code == BiometricPrompt.BIOMETRIC_ERROR_NO_DEVICE_CREDENTIAL) {
                         tell("tip", "Set a screen lock on your phone first")
@@ -221,7 +249,9 @@ class MainActivity : Activity(), Remote.Screen {
         }
         Remote.close(this)
         laptop.pair(link)
-        tell("state", JSONObject().put("link", "off").put("why", "Paired. Hold to take off"))
+        tell("state", JSONObject().put("link", "off").put("why", "Code read. Tap to take off"))
+        mayAsk = true
+        askUnasked()
     }
 
     // Only a code scanned or pasted here pairs: a link from another app is never taken.
@@ -239,6 +269,7 @@ class MainActivity : Activity(), Remote.Screen {
             ready = true
             val link = if (laptop.paired) "off" else "unpaired"
             tell("state", JSONObject().put("link", link))
+            askUnasked()
         }
 
         @JavascriptInterface

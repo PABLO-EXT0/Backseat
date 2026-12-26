@@ -98,6 +98,7 @@ object Remote {
             override fun state(state: State) = on {
                 when (state) {
                     is State.Ready -> {
+                        if (laptop.waiting) window?.tell("tip", "Paired with ${state.laptopName}")
                         laptop.accepted()
                         ready = true
                         if (!everReady) window?.tell("name", state.laptopName)
@@ -113,7 +114,13 @@ object Remote {
                             stopMic(context)
                         } else {
                             close(context)
-                            state("off", "Can’t reach your laptop. Is it awake and on this Wi-Fi?")
+                            if (laptop.waiting) {
+                                // Never accepted, so the code is no use later: offer the scanner again.
+                                laptop.forget()
+                                state("unpaired", "Can’t reach your laptop. Make a new code on it and pair again")
+                            } else {
+                                state("off", "Can’t reach your laptop. Is it awake and on this Wi-Fi?")
+                            }
                         }
                     }
                     is State.Refused -> {
