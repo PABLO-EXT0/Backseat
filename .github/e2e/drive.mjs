@@ -33,6 +33,7 @@ async function js(expression) {
 async function until(expression, what, seconds = 30) {
   for (let i = 0; i < seconds * 4; i++) { if (await js(expression)) return; await sleep(250); }
   shot(`failed-${what.replaceAll(' ', '-')}`);
+  console.log('page state:', await js(`JSON.stringify(st)`));
   assert.fail(`timed out: ${what}`);
 }
 const click = selector => js(`document.querySelector(${JSON.stringify(selector)}).click()`);
@@ -43,10 +44,21 @@ shot('01-unpaired');
 await js(`Native.pairText(${JSON.stringify(LINK)})`);
 await until(`st.link === 'off'`, 'pairing');
 await js(`Native.unlock()`);
-await sleep(3000);
-shot('02-fingerprint');
-sh('input text 1111');
-sh('input keyevent 66');
+// The phone's own PIN prompt. Its screen cannot be captured, so follow which window has the focus.
+const focus = () => sh('dumpsys window | grep mCurrentFocus || true').trim();
+const prompted = () => /BiometricPrompt/.test(focus());
+for (let i = 0; i < 40 && !prompted(); i++) await sleep(500);
+assert(prompted(), `the PIN prompt never appeared: ${focus()}`);
+for (let attempt = 1; attempt <= 3 && prompted(); attempt++) {
+  await sleep(3000);
+  sh('input text 1111');
+  await sleep(1000);
+  sh('input keyevent 66');
+  await sleep(4000);
+  console.log(`PIN attempt ${attempt}, now focused: ${focus()}`);
+}
+assert(!prompted(), 'the PIN prompt did not take the PIN');
+console.log('after the PIN:', await js(`JSON.stringify(st)`));
 await until(`st.link === 'on'`, 'connecting', 40);
 await sleep(4000);
 shot('03-connected');
