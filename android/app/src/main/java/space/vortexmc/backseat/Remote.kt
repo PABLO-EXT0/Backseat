@@ -1,0 +1,211 @@
+package space.vortexmc.backseat
+
+import android.content.Context
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import org.json.JSONObject
+import space.vortexmc.remote.Events
+import space.vortexmc.remote.KIND_JSON
+import space.vortexmc.remote.Session
+import space.vortexmc.remote.State
+
+/**
+ * The one link to the laptop, kept outside the window so the microphone goes on when the window
+ * is not in front. Everything here runs on the main thread, except the video.
+ */
+object Remote {
+    interface Screen {
+        fun tell(call: String, value: Any?)
+        fun picture(): Picture
+    }
+
+    private val main = Handler(Looper.getMainLooper())
+    private var session: Session? = null
+    /** Raised for every new link, so that a closed one can't speak any more. */
+    private var generation = 0
+    private var ready = false
+    private var everReady = false
+    private var size: Pair<Int, Int>? = null
+    private var watching = false
+    var window: Screen? = null
+    var micOn = false
+        private set
+    /*
+     * The lock lives here and not in the window: the link can outlive the window. Nothing
+     * connects, shows, types or listens while locked.
+     */
+    private const val AWAY_LIMIT_MS = 5 * 60_000L
+    private var unlocked = false
+    /** When the window was left, or 0 while it is in front. */
+    @Volatile private var leftAt = 0L
+    private var app: Context? = null
+    private val lockLater = Runnable { app?.let(::lock) }
+
+    /** After five minutes away the app locks: nothing stays connected, the microphone included. */
+    fun awayTooLong() = leftAt != 0L && SystemClock.elapsedRealtime() - leftAt > AWAY_LIMIT_MS
+
+    val locked get() = !unlocked || awayTooLong()
+
+    /** The fingerprint was good. */
+    fun unlock() {
+        unlocked = true
+    }
+
+    fun lock(context: Context) {
+        unlocked = false
+        close(context)
+    }
+
+    /** The window went out of sight. The link stays only for a mic that may stay on. */
+    fun left(context: Context, mayKeepMic: Boolean) {
+        app = context.applicationContext
+        leftAt = SystemClock.elapsedRealtime()
+        // Nothing stays held down on the laptop while nobody is looking.
+        send("""{"t":"modifiers","mods":0}""")
+        watch(false)
+        if (!mayKeepMic || !micOn) close(context)
+        main.removeCallbacks(lockLater)
+        main.postDelayed(lockLater, AWAY_LIMIT_MS)
+    }
+
+    fun returned(context: Context) {
+        main.removeCallbacks(lockLater)
+        if (awayTooLong()) lock(context)
+        leftAt = 0
+    }
+
+    /** The mic was turned off or failed. Out of sight there is then nothing to stay connected for. */
+    fun micEnded(context: Context) {
+        stopMic(context)
+        if (leftAt != 0L) close(context)
+    }
+
+    val connected get() = session != null
+
+    fun connect(context: Context) {
+        if (session != null || locked) return
+        val laptop = Laptop(context.applicationContext)
+        val mine = ++generation
+        everReady = false
+        state("join")
+        session = laptop.session(Build.MODEL, object : Events {
+            private fun on(what: () -> Unit) {
+                main.post { if (mine == generation) what() }
+            }
+
+            override fun state(state: State) = on {
+                when (state) {
+                    is State.Ready -> {
+                        laptop.accepted()
+                        ready = true
+                        if (!everReady) window?.tell("name", state.laptopName)
+                        everReady = true
+                        state("on")
+                        screen()
+                    }
+                    State.Lost -> {
+                        ready = false
+                        window?.picture()?.stop()
+                        if (everReady) {
+                            state("lost")
+                            stopMic(context)
+                        } else {
+                            close(context)
+                            state("off", "Can’t reach your laptop. Is it awake and on this Wi-Fi?")
+                        }
+                    }
+                    is State.Refused -> {
+                        close(context)
+                        if (state.reason == "not_paired") {
+                            laptop.forget()
+                            state("unpaired", "The laptop doesn’t know this phone. Pair again")
+                        } else {
+                            state("off", "The laptop and this app are different versions")
+                        }
+                    }
+                    State.Connecting -> Unit
+                }
+            }
+
+            override fun delay(milliseconds: Long) = on { window?.tell("delay", milliseconds) }
+            override fun clipboard(text: String) = on { window?.tell("clip", text) }
+            override fun window(x: Double, y: Double, width: Double, height: Double) = on {
+                window?.tell("window", JSONObject().put("x", x).put("y", y).put("width", width).put("height", height))
+            }
+
+            override fun screenSize(width: Int, height: Int) = on {
+                size = width to height
+                window?.picture()?.size(width, height)
+                state("on")
+            }
+
+            override fun video(key: Boolean, data: ByteArray, offset: Int) {
+                if (mine == generation) window?.picture()?.video(key, data, offset)
+            }
+
+            override fun screenStopped() = on {
+                window?.picture()?.stop()
+                main.postDelayed({ if (mine == generation && ready) screen() }, 1_000)
+            }
+
+            override fun mic(on: Boolean) = on {
+                micOn = on
+                window?.tell("state", JSONObject().put("mic", on))
+                if (!on) micEnded(context.applicationContext)
+            }
+        })
+        if (session == null) state("unpaired")
+    }
+
+    private fun state(link: String, why: String? = null) {
+        window?.tell("state", JSONObject().put("link", link).put("why", why).put("mic", micOn).apply {
+            size?.let { put("width", it.first).put("height", it.second) }
+        })
+    }
+
+    /** The picture is only asked for while there is somewhere to show it. */
+    fun watch(on: Boolean) {
+        watching = on
+        screen()
+    }
+
+    fun screen() {
+        val current = session ?: return
+        if (ready && watching && !locked && window?.picture()?.ready == true) current.startScreen()
+        else if (!watching) {
+            current.stopScreen()
+            window?.picture()?.stop()
+        }
+    }
+
+    fun send(json: String) {
+        if (locked) return
+        session?.send { link -> link.send(KIND_JSON, json.toByteArray()) }
+    }
+
+    fun startMic() {
+        if (!locked) session?.startMic()
+    }
+
+    fun sound(samples: ByteArray) = session?.sound(samples)
+
+    fun stopMic(context: Context) {
+        micOn = false
+        session?.stopMic()
+        MicService.stop(context.applicationContext)
+        window?.tell("state", JSONObject().put("mic", false))
+    }
+
+    fun close(context: Context) {
+        generation++
+        ready = false
+        val open = session != null
+        stopMic(context)
+        if (open) state("off")
+        session?.close()
+        session = null
+        window?.picture()?.stop()
+    }
+}

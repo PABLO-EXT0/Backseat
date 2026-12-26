@@ -1,0 +1,80 @@
+package space.vortexmc.backseat
+
+import android.content.Context
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import space.vortexmc.remote.Events
+import space.vortexmc.remote.Link
+import space.vortexmc.remote.PairingLink
+import space.vortexmc.remote.Session
+import java.io.IOException
+import java.net.Socket
+import java.security.KeyPairGenerator
+import java.security.KeyStore
+import java.security.spec.ECGenParameterSpec
+import javax.net.ssl.KeyManager
+import javax.net.ssl.KeyManagerFactory
+
+/** The paired laptop, and how to reach it. */
+class Laptop(context: Context) {
+    private val saved = context.getSharedPreferences("laptop", Context.MODE_PRIVATE)
+
+    val paired get() = saved.contains("fingerprint")
+
+    /** A new QR code or link. It replaces the laptop paired before. */
+    fun pair(link: PairingLink) {
+        saved.edit()
+            .putString("fingerprint", link.fingerprint)
+            .putString("code", link.code)
+            .putString("addresses", link.addresses.joinToString(",") { "${it.first}:${it.second}" })
+            .apply()
+    }
+
+    fun forget() = saved.edit().clear().apply()
+
+    /** The laptop has accepted this phone, so the one-time code is spent. */
+    fun accepted() = saved.edit().remove("code").apply()
+
+    fun session(phoneName: String, events: Events): Session? {
+        val fingerprint = saved.getString("fingerprint", null) ?: return null
+        val addresses = saved.getString("addresses", "").orEmpty().split(',').mapNotNull {
+            val port = it.substringAfterLast(':', "").toIntOrNull() ?: return@mapNotNull null
+            it.substringBeforeLast(':') to port
+        }
+        val dial = {
+            var socket: Socket? = null
+            var failed = IOException("no address for the laptop")
+            for ((host, port) in addresses) {
+                try {
+                    socket = Link.connect(host, port)
+                    break
+                } catch (e: IOException) {
+                    failed = e
+                }
+            }
+            socket ?: throw failed
+        }
+        return Session(dial, fingerprint, keys(), phoneName, saved.getString("code", null), events)
+    }
+
+    /** The phone's own key and certificate. The private half never leaves the Keystore. */
+    private fun keys(): Array<KeyManager> {
+        val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        if (!store.containsAlias(ALIAS)) {
+            val spec = KeyGenParameterSpec.Builder(ALIAS, KeyProperties.PURPOSE_SIGN)
+                .setAlgorithmParameterSpec(ECGenParameterSpec("secp256r1"))
+                .setDigests(KeyProperties.DIGEST_NONE, KeyProperties.DIGEST_SHA256, KeyProperties.DIGEST_SHA384)
+                .build()
+            KeyPairGenerator.getInstance(KeyProperties.KEY_ALGORITHM_EC, "AndroidKeyStore")
+                .apply { initialize(spec) }
+                .generateKeyPair()
+        }
+        val factory = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm())
+        factory.init(store, null)
+        return factory.keyManagers
+    }
+
+    private companion object {
+        const val ALIAS = "backseat-phone"
+    }
+}

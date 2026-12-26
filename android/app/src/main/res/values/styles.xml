@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Dark only. -->
+    <style name="App" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/cabin</item>
+        <item name="android:statusBarColor">@color/cabin</item>
+        <item name="android:navigationBarColor">@color/cabin</item>
+        <item name="android:windowSplashScreenBackground">@color/cabin</item>
+    </style>
+    <color name="cabin">#17181B</color>
+</resources>
