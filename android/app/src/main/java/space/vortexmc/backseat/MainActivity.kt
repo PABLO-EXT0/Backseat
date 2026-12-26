@@ -64,9 +64,12 @@ class MainActivity : Activity(), Remote.Screen {
         // The laptop's screen stays out of screenshots and the recent apps list.
         if (applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE == 0) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         picture = Picture(this) { Remote.screen() }
-        page = Page(this, { tell("typed", it) }, { tell("press", it) })
+        val keys = Keys(this, { tell("typed", it) }, { tell("press", it) })
+        page = Page(this, keys)
         val root = FrameLayout(this).apply {
             setBackgroundColor(Color.rgb(0x17, 0x18, 0x1b))
+            // One pixel, under everything: a view with no size can't hold the keyboard.
+            addView(keys, FrameLayout.LayoutParams(1, 1))
             addView(picture)
             addView(page)
         }
