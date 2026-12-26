@@ -14,10 +14,11 @@ import android.media.AudioRecord
 import android.media.MediaRecorder
 import android.os.IBinder
 import kotlin.concurrent.thread
+import space.vortexmc.remote.Loudness
 
 /** The phone's microphone, sent to the laptop. A notification shows for as long as it listens. */
 class MicService : Service() {
-    @Volatile private var recording: AudioRecord? = null
+    @Volatile private var listening = false
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -28,7 +29,7 @@ class MicService : Service() {
             return START_NOT_STICKY
         }
         startForeground(1, notification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
-        if (recording == null) record()
+        if (!listening) record()
         return START_NOT_STICKY
     }
 
@@ -48,33 +49,58 @@ class MicService : Service() {
             .build()
     }
 
+    /**
+     * The laptop's sound on this phone needs the call's processing, to take it out of what is
+     * recorded. Without it there is nothing to take out, and that processing only does harm: it
+     * shuts the microphone in a pause and loses the first words after it.
+     */
     @SuppressLint("MissingPermission") // Asked for before the service starts.
-    private fun record() {
+    private fun open(asCall: Boolean): AudioRecord? {
         val smallest = AudioRecord.getMinBufferSize(48_000, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
-        val recorder = AudioRecord(
-            MediaRecorder.AudioSource.VOICE_COMMUNICATION, 48_000, AudioFormat.CHANNEL_IN_MONO,
-            AudioFormat.ENCODING_PCM_16BIT, maxOf(smallest, 9600),
-        )
-        if (recorder.state != AudioRecord.STATE_INITIALIZED) {
-            recorder.release()
+        val source = if (asCall) MediaRecorder.AudioSource.VOICE_COMMUNICATION else MediaRecorder.AudioSource.VOICE_RECOGNITION
+        val recorder = runCatching {
+            AudioRecord(source, 48_000, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, maxOf(smallest, 9600))
+        }.getOrNull() ?: return null
+        if (recorder.state == AudioRecord.STATE_INITIALIZED) {
+            runCatching { recorder.startRecording() }
+            if (recorder.recordingState == AudioRecord.RECORDSTATE_RECORDING) return recorder
+        }
+        recorder.release()
+        return null
+    }
+
+    private fun record() {
+        var asCall = Remote.speakerHere
+        var recorder = open(asCall)
+        if (recorder == null) {
             Remote.micEnded(this)
             stopSelf()
             return
         }
-        recording = recorder
-        recorder.startRecording()
+        listening = true
         Remote.startMic()
         thread(name = "mic") {
             val chunk = ByteArray(960) // 10 ms
+            val loudness = Loudness()
             var count = 0
-            while (recording === recorder) {
-                val read = recorder.read(chunk, 0, chunk.size)
-                if (read < 0) break
+            while (listening) {
+                // The speaker moved to or from the phone: record the other way.
+                if (asCall != Remote.speakerHere) {
+                    asCall = !asCall
+                    recorder?.release()
+                    recorder = open(asCall)
+                }
+                val read = recorder?.read(chunk, 0, chunk.size) ?: -1
+                if (read < 0) {
+                    if (listening) mainExecutor.execute { Remote.micEnded(this@MicService) }
+                    break
+                }
                 if (read == 0) continue
                 if (Remote.awayTooLong()) {
                     mainExecutor.execute { Remote.lock(this@MicService) }
                     break
                 }
+                if (!asCall) loudness.apply(chunk, read)
                 Remote.sound(chunk.copyOf(read))
                 // For the little microphone in the picture: how loud it is, ten times a second.
                 if (++count % 10 == 0) {
@@ -86,14 +112,13 @@ class MicService : Service() {
                     mainExecutor.execute { Remote.window?.tell("level", minOf(1.0, peak / 12000.0)) }
                 }
             }
-            recorder.release()
+            recorder?.release()
         }
     }
 
     override fun onDestroy() {
-        val recorder = recording
-        recording = null
-        runCatching { recorder?.stop() }
+        // The recording thread sees this within 10 ms and lets the microphone go.
+        listening = false
     }
 
     companion object {

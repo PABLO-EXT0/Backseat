@@ -13,7 +13,7 @@ use pw::spa;
 use tokio::sync::mpsc;
 
 use crate::log::log;
-use crate::mic::{Takeover, make_default, recover_default, restore_default};
+use crate::mic::{Takeover, let_go, make_default, recover_default, restore_default};
 
 pub const NODE: &str = "phone_remote_speaker";
 const SPEAKER: Takeover = Takeover {
@@ -67,6 +67,8 @@ impl Drop for VirtualSpeaker {
         if let Some(old) = self.old_default.take() {
             match restore_default(SPEAKER, old.as_deref()) {
                 Ok(()) => {
+                    // Before the device goes, or the music pauses.
+                    let_go(NODE);
                     let _ = std::fs::remove_file(&self.saved);
                 }
                 Err(e) => log(&format!(

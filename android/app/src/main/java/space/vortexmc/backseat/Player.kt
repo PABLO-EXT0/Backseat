@@ -10,6 +10,9 @@ import java.util.concurrent.LinkedBlockingDeque
 import java.util.concurrent.TimeUnit
 import kotlin.concurrent.thread
 
+private const val CUSHION_BYTES = 48 * 4 * 60 // 60 ms of 48 kHz stereo
+private const val CUSHION_WAIT_NS = 90_000_000L
+
 /**
  * Plays the laptop's sound. While the microphone is on too it plays as a phone call does, so the
  * phone takes what it plays out of what it records and the other person doesn't hear themselves.
@@ -36,14 +39,20 @@ class Player(context: Context) {
     private fun play() {
         var track: AudioTrack? = null
         var asCall = false
+        var ranDry = 0
         while (!stopped) {
             if (track == null || asCall != call) {
                 track?.release()
                 asCall = call
                 route(asCall)
                 track = open(asCall) ?: break
+                ranDry = -1 // A new track starts with a cushion too.
             }
             val samples = queue.poll(100, TimeUnit.MILLISECONDS) ?: continue
+            if (track.underrunCount > ranDry) {
+                ranDry = track.underrunCount
+                gather(samples.size)
+            }
             if (track.write(samples, 0, samples.size) < 0) {
                 track.release()
                 track = null
@@ -51,6 +60,15 @@ class Player(context: Context) {
         }
         track?.release()
         route(false)
+    }
+
+    /**
+     * After running dry, waits for a little sound to be in hand before playing on. Played the
+     * moment each piece lands, every late one is another gap.
+     */
+    private fun gather(inHand: Int) {
+        val end = System.nanoTime() + CUSHION_WAIT_NS
+        while (!stopped && inHand + queue.sumOf { it.size } < CUSHION_BYTES && System.nanoTime() < end) Thread.sleep(5)
     }
 
     private fun open(asCall: Boolean): AudioTrack? = runCatching {
