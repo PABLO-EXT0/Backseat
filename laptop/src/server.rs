@@ -261,7 +261,10 @@ impl Server {
         S: AsyncRead + AsyncWrite + Unpin + Send + 'static,
     {
         // So a phone paired before the relay was set up learns of it at home.
-        let relay = relay::message(self.relay().as_ref());
+        let mut changes = self.relay.subscribe();
+        let relay = relay::message(changes.borrow_and_update().as_ref());
+        // Through the relay, a change ends the connection instead.
+        let changes = self.away.is_none().then_some(changes);
         timeout(SEND_WITHIN, proto::write_msg(&mut stream, &relay)).await??;
         let (reader, writer) = split(stream);
         let (send, outgoing) = mpsc::channel(32);
@@ -269,7 +272,7 @@ impl Server {
         let copied = self.desktop.clipboard();
         tokio::select! {
             result = self.commands(reader, &mut input, send) => result,
-            result = replies(writer, outgoing, copied) => result,
+            result = replies(writer, outgoing, copied, changes) => result,
         }
     }
 
@@ -505,10 +508,20 @@ impl Drop for Held {
     }
 }
 
+/// What to tell the phone when the relay is changed while it is connected.
+async fn next_relay(changes: &mut Option<watch::Receiver<Option<relay::Config>>>) -> Result<Msg> {
+    let Some(changes) = changes else {
+        return std::future::pending().await;
+    };
+    changes.changed().await?;
+    Ok(relay::message(changes.borrow_and_update().as_ref()))
+}
+
 async fn replies<S>(
     mut writer: WriteHalf<TlsStream<S>>,
     mut outgoing: mpsc::Receiver<Msg>,
     mut copied: broadcast::Receiver<String>,
+    mut relay: Option<watch::Receiver<Option<relay::Config>>>,
 ) -> Result<()>
 where
     S: AsyncRead + AsyncWrite + Unpin,
@@ -516,6 +529,7 @@ where
     loop {
         let msg = tokio::select! {
             msg = outgoing.recv() => msg.context("closed")?,
+            msg = next_relay(&mut relay) => msg?,
             text = copied.recv() => match text {
                 Ok(text) if text.len() <= proto::MAX_TEXT => Msg::Clipboard { text },
                 Ok(_) | Err(broadcast::error::RecvError::Lagged(_)) => continue,

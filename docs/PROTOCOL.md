@@ -26,7 +26,8 @@ Each starts with `{"t":"hello","version":1,"role":R,"name":...,"pair":...}` and 
 
 ## Control messages
 Right after `welcome` the laptop sends `relay {host,port,key}`, the way to it
-from away, or `relay` with no fields when none is set up. A phone paired at home
+from away, or `relay` with no fields when none is set up. It sends it again to a
+phone connected at home when that changes. A phone paired at home
 learns the relay this way. `key` is the phone's relay key.
 
 From the phone: `point {x,y}` (0..1), `move {dx,dy}`, `button {button,down}`,

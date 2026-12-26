@@ -143,3 +143,39 @@ async fn a_slow_link_skips_frames_and_does_not_pile_them_up() {
         later * FRAME / 1024
     );
 }
+
+#[tokio::test]
+async fn a_phone_connected_at_home_is_told_a_new_key_at_once() {
+    let laptop = make_laptop("rekeyed", true);
+    let code = laptop.identity.open_pairing().unwrap();
+    let phone = PhoneKey::new();
+    let listener = tokio::net::TcpListener::bind((Ipv4Addr::LOCALHOST, 0))
+        .await
+        .unwrap();
+    let at = listener.local_addr().unwrap();
+    let server = laptop.server.clone();
+    tokio::spawn(async move { server.listen(listener).await });
+    let stream = TcpStream::connect(at).await.unwrap();
+    let (mut control, _) = phone.say_hello(stream, Role::Control, Some(&code)).await;
+    assert!(matches!(
+        read(&mut control).await,
+        Some(Msg::Relay { key: None, .. })
+    ));
+    for _ in 0..2 {
+        let config = Config {
+            host: "relay.example".into(),
+            port: 47811,
+            key: Config::generate_key(),
+        };
+        config.save(&laptop.dir).unwrap();
+        command(&laptop, "relay");
+        assert_eq!(
+            read(&mut control).await,
+            Some(Msg::Relay {
+                host: Some(config.host.clone()),
+                port: Some(config.port),
+                key: Some(config.phone_key().unwrap()),
+            })
+        );
+    }
+}

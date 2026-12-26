@@ -8,7 +8,9 @@ use tokio::sync::{Notify, watch};
 
 use crate::proto::Role;
 
-/// Unproven connections kept from one address, and in all.
+/// Unproven connections kept from one address, and in all. Those on the home
+/// network and those through the relay are counted apart, so that neither can
+/// push the other out.
 const PER_ADDRESS: usize = 2;
 /// The same through the relay, where only holders of its key arrive. A phone
 /// opens a connection for each of its four roles at once, and over a slow link
@@ -48,7 +50,9 @@ impl Strangers {
         let crowded = if queue.waiting.iter().filter(|w| same(w)).count() >= most {
             queue.waiting.iter().position(same)
         } else {
-            (queue.waiting.len() >= IN_ALL).then_some(0)
+            let kind = |w: &Waiting| w.relayed == relayed;
+            let full = queue.waiting.iter().filter(|w| kind(w)).count() >= IN_ALL;
+            full.then(|| queue.waiting.iter().position(kind)).flatten()
         };
         if let Some(old) = crowded.and_then(|at| queue.waiting.remove(at)) {
             old.out.notify_one();
@@ -112,6 +116,25 @@ mod tests {
         // Still bounded: one more takes the oldest's place.
         let _one_more = strangers.enter(phone, true);
         assert!(pushed_out(&relayed[0]));
+        assert!(!pushed_out(&relayed[1]));
+    }
+
+    #[test]
+    fn the_relay_cannot_crowd_out_the_home_network() {
+        let strangers = Strangers::default();
+        let address = |n: usize| Some(IpAddr::from([10, 0, 0, n as u8]));
+        let home = strangers.enter(address(0), false);
+        let relayed: Vec<_> = (0..=IN_ALL)
+            .map(|n| strangers.enter(address(n), true))
+            .collect();
+        assert!(!pushed_out(&home));
+        // The relay's own oldest makes way.
+        assert!(pushed_out(&relayed[0]) && !pushed_out(&relayed[1]));
+        // Nor does the home network push those out.
+        let _direct: Vec<_> = (1..=IN_ALL)
+            .map(|n| strangers.enter(address(n), false))
+            .collect();
+        assert!(pushed_out(&home));
         assert!(!pushed_out(&relayed[1]));
     }
 }

@@ -8,7 +8,7 @@ use std::net::{IpAddr, Ipv6Addr};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use anyhow::{Context, Result, anyhow, bail};
+use anyhow::{Context, Result, bail};
 use phone_remote_host::{local, relay};
 use serde::{Deserialize, Serialize};
 
@@ -268,7 +268,31 @@ fn home_only(ip: IpAddr) -> bool {
     }
 }
 
-async fn reachable(config: &relay::Config) -> Result<()> {
+/// 100.64.0.0/10: what Tailscale gives out, and providers behind a shared address.
+fn shared(ip: IpAddr) -> bool {
+    matches!(ip.to_canonical(), IpAddr::V4(v4) if v4.octets()[0] == 100 && v4.octets()[1] & 0xc0 == 64)
+}
+
+/// What to say about an address that a phone away from home cannot use.
+fn narrow(host: &str, addresses: &[IpAddr]) -> Option<&'static str> {
+    let name = host.trim_end_matches('.').to_ascii_lowercase();
+    let all = !addresses.is_empty() && addresses.iter().all(|&ip| home_only(ip) || shared(ip));
+    if name.ends_with(".ts.net") || (all && addresses.iter().any(|&ip| shared(ip))) {
+        Some(
+            "That is a Tailscale or provider-internal address, which your phone cannot reach \
+             from mobile data. Use the server's public address.",
+        )
+    } else if all {
+        Some(
+            "That address only works on your home network. Use the server's public address \
+             to reach your laptop from anywhere.",
+        )
+    } else {
+        None
+    }
+}
+
+async fn reachable(config: &relay::Config) -> Result<(), relay::Unfit> {
     let mut last = relay::Unfit::Unreachable;
     for _ in 0..3 {
         match relay::check(config).await {
@@ -277,19 +301,47 @@ async fn reachable(config: &relay::Config) -> Result<()> {
         }
         tokio::time::sleep(Duration::from_secs(1)).await;
     }
-    Err(match last {
-        relay::Unfit::Unreachable => anyhow!(
-            "The relay runs on your server, but this laptop cannot reach it. Open TCP port {} \
-             in your hosting provider's firewall (at home: forward it in your router), \
-             then press the button again.",
-            config.port
-        ),
-        relay::Unfit::Stranger => anyhow!(
+    Err(last)
+}
+
+/// Tries the installed relay from here and keeps the setting. Returns something
+/// the person should know, if anything.
+///
+/// A laptop that cannot reach it still keeps it, since some routers cannot reach
+/// their own public address from inside. Something else answering does not.
+async fn keep(here: &Here, config: relay::Config) -> Result<Option<String>> {
+    let unseen = match reachable(&config).await {
+        Ok(()) => false,
+        Err(relay::Unfit::Unreachable) => true,
+        Err(relay::Unfit::Stranger) => bail!(
             "Something answered on port {} of that address, but not your relay. \
              Check that the address leads to the server you set up.",
             config.port
         ),
-    })
+    };
+    config
+        .save(&here.data)
+        .context("Could not save the setting on this laptop")?;
+    tell(&here.socket).await;
+
+    let addresses: Vec<IpAddr> = tokio::net::lookup_host((config.host.as_str(), config.port))
+        .await
+        .map(|all| all.map(|a| a.ip()).collect())
+        .unwrap_or_default();
+    let narrow = narrow(&config.host, &addresses);
+    if !unseen {
+        return Ok(narrow.map(Into::into));
+    }
+    Ok(Some(match narrow {
+        Some(why) => format!("{why} This laptop could not reach it there either."),
+        None => format!(
+            "This laptop could not reach the relay at that address, so test it: turn Wi-Fi \
+             off on your phone and connect over mobile data. If that fails, open TCP port {} \
+             in your hosting provider's firewall or your router. A server in your own home \
+             also needs a router that lets the laptop use its public address.",
+            config.port
+        ),
+    }))
 }
 
 /// Tells the service that `relay.json` changed. One that is not running reads it
@@ -303,33 +355,18 @@ pub async fn set_up(
     here: &Here,
     server: &Server,
     say: &(dyn Fn(&str) + Send + Sync),
-) -> Result<Option<&'static str>> {
+) -> Result<Option<String>> {
     let session = Session::open(here, server, say).await?;
     let (host, _) = checked(server)?;
-    // The same server keeps its key, so paired phones can go on using it.
-    let key = match relay::Config::load(&here.data) {
-        Ok(Some(old)) if old.host == host => old.key,
-        _ => relay::Config::generate_key(),
-    };
+    // New every time, which shuts out a phone that was removed. The others are
+    // told it when they next connect at home.
+    let key = relay::Config::generate_key();
     let done = install(here, &session, server, &key, say).await;
     session.close().await;
     let port = done?;
 
     say("verify");
-    let config = relay::Config { host, port, key };
-    reachable(&config).await?;
-    config
-        .save(&here.data)
-        .context("Could not save the setting on this laptop")?;
-    tell(&here.socket).await;
-
-    let local = tokio::net::lookup_host((config.host.as_str(), port))
-        .await
-        .is_ok_and(|mut all| all.all(|a| home_only(a.ip())));
-    Ok(local.then_some(
-        "That address only works on your home network. Use the server's public address \
-         to reach your laptop from anywhere.",
-    ))
+    keep(here, relay::Config { host, port, key }).await
 }
 
 async fn install(

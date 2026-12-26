@@ -5,7 +5,6 @@ dir=$1
 export LC_ALL=C
 PATH=$PATH:/usr/sbin:/sbin
 exec </dev/null
-trap 'rm -rf "$dir"' EXIT
 
 fail() { echo "fail $1"; exit 1; }
 etc=/etc/backseat-relay
@@ -30,10 +29,53 @@ close_port() {
 
 old=$(cat $etc/port 2>/dev/null)
 old_wall=$(cat $etc/firewall 2>/dev/null)
+
+# Until the new relay runs, any way out puts back what was here before.
+files="$etc/key $etc/port $etc/firewall $unit $program"
+save= changing= port= wall=none
+restore() {
+  systemctl stop backseat-relay.service
+  [ -n "$was_enabled" ] || systemctl disable backseat-relay.service
+  i=0
+  for f in $files; do
+    i=$((i + 1))
+    rm -f "$f"
+    if [ -e "$save/$i" ]; then cp -p "$save/$i" "$f"; fi
+  done
+  if [ -n "$port" ] && [ "$port" != "$old" ]; then close_port "$wall" "$port"; fi
+  systemctl daemon-reload
+  systemctl reset-failed backseat-relay.service
+  [ -z "$was_enabled" ] || systemctl enable backseat-relay.service
+  [ -n "$was_running" ] || return 0
+  systemctl restart backseat-relay.service
+  # Listening again before the app hears that it failed.
+  for try in 1 2 3 4 5 6 7 8 9 10; do
+    if busy "$old"; then break; fi
+    sleep 1
+  done
+}
+finish() {
+  [ -z "$changing" ] || restore >/dev/null 2>&1
+  rm -rf "$dir" $save
+}
+trap finish EXIT
+trap 'exit 1' HUP INT TERM
+# A lost connection shows as a failed write, not as a kill.
+trap '' PIPE
+
+save=$(mktemp -d /tmp/backseat-old.XXXXXXXXXX) || fail files
+i=0
+for f in $files; do
+  i=$((i + 1))
+  if [ -e "$f" ]; then cp -p "$f" "$save/$i" || fail files; fi
+done
+was_running= was_enabled=
+if systemctl is-active --quiet backseat-relay.service; then was_running=1; fi
+if systemctl is-enabled --quiet backseat-relay.service 2>/dev/null; then was_enabled=1; fi
+changing=1
 systemctl stop backseat-relay.service >/dev/null 2>&1
 
 # The port it had before if it can, so that phones need not learn a new one.
-port=
 for p in $old 47811 47812 47813 47814 47815 47816 47817 47818 47819 47820; do
   if ! busy "$p"; then port=$p; break; fi
 done
@@ -50,7 +92,7 @@ install -m 0400 -o backseat-relay -g "$(id -gn backseat-relay)" "$dir/key" $etc/
 # Removed first: a running program cannot be written over.
 rm -f $program
 cp "$dir/relay" $program && chmod 755 $program || fail files
-echo "$port" >$etc/port
+echo "$port" >$etc/port || fail files
 
 cat >$unit <<UNIT || fail files
 [Unit]
@@ -97,8 +139,6 @@ WantedBy=multi-user.target
 UNIT
 chmod 644 $unit
 
-[ -n "$old" ] && [ "$old" != "$port" ] && close_port "$old_wall" "$old"
-wall=none
 if command -v ufw >/dev/null 2>&1 && ufw status 2>/dev/null | grep -q '^Status: active'; then
   wall=ufw
   ufw allow "$port/tcp" comment 'Backseat relay' >/dev/null || fail firewall
@@ -115,7 +155,9 @@ systemctl restart backseat-relay.service || fail start
 for try in 1 2 3 4 5 6 7 8 9 10; do
   sleep 1
   if systemctl is-active --quiet backseat-relay.service && busy "$port"; then
-    echo "port $port"
+    echo "port $port" || exit 1
+    changing=
+    [ -n "$old" ] && [ "$old" != "$port" ] && close_port "$old_wall" "$old"
     exit 0
   fi
 done

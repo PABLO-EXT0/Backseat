@@ -129,10 +129,7 @@ async fn away_status() -> Result<away::Status, Wrong> {
 }
 
 #[tauri::command]
-async fn away_set_up(
-    app: tauri::AppHandle,
-    server: away::Server,
-) -> Result<Option<&'static str>, Wrong> {
+async fn away_set_up(app: tauri::AppHandle, server: away::Server) -> Result<Option<String>, Wrong> {
     Ok(away::set_up(&away::Here::new()?, &server, &steps(app)).await?)
 }
 

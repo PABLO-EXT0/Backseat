@@ -9,7 +9,8 @@ that wrote the code. **An independent review is still needed before any release.
 - 128-bit pairing code, 2 minutes, single use.
 - Before pairing is checked: 4 KiB and 10 s at most; 2 connections per address
   and 32 in all, the oldest making way for the newest. Through the relay it is 8
-  per address, counted apart, since a phone's connections all come at once.
+  per address, since a phone's connections all come at once, and 32 in all of its
+  own, so neither side can push the other's connections out.
 - The person at the laptop can pair, list, see who is connected and remove a
   phone through a socket only their user can open. Removing closes its
   connections. Notifications (where `notify-send` works) show pairing,
@@ -44,8 +45,8 @@ that wrote the code. **An independent review is still needed before any release.
 - The phone app's part is not built: see "Rules for the app".
 - The relay is new and, like the rest, has had no independent review.
 - A removed phone still has the relay key: it can reach the relay and make the
-  laptop dial, though the laptop refuses it. To shut it out there too, make a new
-  relay key for the laptop and the server; the other phones learn it at home.
+  laptop dial, though the laptop refuses it. "Set up again" shuts it out there
+  too (see below).
 - The QR code holds the relay address and the phone's relay key, so a photo of it
   taken within its 2 minutes can now be used from anywhere.
 - The relay's own lines are not encrypted. Someone on the path, or on the server,
@@ -82,6 +83,15 @@ pairing is still needed.
   first time and a different one is refused. The first time is taken on trust.
 - On the server the relay runs as its own `backseat-relay` user in a sandboxed
   systemd unit. The key file is readable by that user only (and root).
+- Every "Set up again" makes a new relay key, so the relay then refuses a
+  removed phone and an old QR code. A paired phone learns the new key when it
+  next connects to the laptop on the home network (at once if it is connected
+  there); until then it cannot get in from away. A phone that can no longer find
+  the laptop at home has to be paired again.
+- A setup that fails on the server puts the earlier relay back and restarts it.
+- If this laptop cannot reach the new relay at its public address, the setting is
+  saved all the same, with a note to test from mobile data. Something else
+  answering there is refused.
 - One port is opened in ufw or firewalld if one is on (47811, or the next free
   one up to 47820), and closed again on removal. A hosting provider's firewall
   is not touched.

@@ -50,10 +50,157 @@ fn home_addresses_are_noticed() {
     for home in ["127.0.0.1", "192.168.1.2", "10.0.0.1", "::1", "fd00::1"] {
         assert!(home_only(home.parse().unwrap()), "{home}");
     }
-    // A VPN's shared range is left alone.
-    for away in ["203.0.113.5", "100.64.0.1", "2001:db8::1"] {
+    for away in ["203.0.113.5", "2001:db8::1"] {
         assert!(!home_only(away.parse().unwrap()), "{away}");
     }
+}
+
+#[test]
+fn addresses_a_phone_cannot_use_are_warned_about() {
+    let said = |host: &str, all: &[&str]| {
+        let all: Vec<IpAddr> = all.iter().map(|a| a.parse().unwrap()).collect();
+        narrow(host, &all).unwrap_or_default()
+    };
+    for (host, ip) in [
+        ("100.64.0.1", "100.64.0.1"),
+        ("100.127.255.254", "100.127.255.254"),
+        ("myserver", "100.101.1.2"),
+        ("box.tail1234.TS.net.", "203.0.113.5"),
+    ] {
+        assert!(said(host, &[ip]).contains("Tailscale"), "{host}");
+    }
+    assert!(said("box.tail1234.ts.net", &[]).contains("Tailscale"));
+    assert!(said("h", &["100.64.0.1", "fd7a::1"]).contains("Tailscale"));
+    assert!(said("h", &["192.168.1.2"]).contains("home network"));
+    for ip in ["100.63.255.255", "100.128.0.1", "203.0.113.5"] {
+        assert_eq!(said("h", &[ip]), "", "{ip}");
+    }
+    assert_eq!(said("h", &["100.64.0.1", "203.0.113.5"]), "");
+    assert_eq!(said("notts.net.example", &["203.0.113.5"]), "");
+}
+
+fn here_in(dir: &Path) -> Here {
+    Here {
+        data: dir.join("data"),
+        socket: dir.join("none.sock"),
+        programs: dir.into(),
+        keys: dir.into(),
+        agent: false,
+    }
+}
+
+fn relay_at(port: u16) -> relay::Config {
+    relay::Config {
+        host: "127.0.0.1".into(),
+        port,
+        key: relay::Config::generate_key(),
+    }
+}
+
+#[tokio::test]
+async fn an_unreachable_relay_is_kept_with_advice() {
+    let dir = tempfile::tempdir().unwrap();
+    let here = here_in(dir.path());
+    let free = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = free.local_addr().unwrap().port();
+    drop(free);
+    let config = relay_at(port);
+    let note = keep(&here, config.clone()).await.unwrap().unwrap();
+    assert!(note.contains("could not reach"), "{note}");
+    assert!(relay::Config::load(&here.data).unwrap() == Some(config));
+}
+
+#[tokio::test]
+async fn something_else_answering_is_not_kept() {
+    use std::io::Write;
+    let dir = tempfile::tempdir().unwrap();
+    let here = here_in(dir.path());
+    let other = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = other.local_addr().unwrap().port();
+    std::thread::spawn(move || {
+        for mut caller in other.incoming().flatten() {
+            let _ = caller.write_all(b"HTTP/1.1 400 Bad Request\n");
+        }
+    });
+    let error = keep(&here, relay_at(port)).await.unwrap_err();
+    assert!(error.to_string().contains("not your relay"), "{error}");
+    assert!(relay::Config::load(&here.data).unwrap().is_none());
+}
+
+/// install.sh with made-up system commands, where the new relay never listens.
+#[test]
+fn a_failed_install_puts_the_old_relay_back() {
+    use std::os::unix::fs::PermissionsExt;
+    let dir = tempfile::tempdir().unwrap();
+    let root = dir.path();
+    let at = |name: &str| root.join(name);
+    for made in ["bin", "etc", "work"] {
+        std::fs::create_dir(at(made)).unwrap();
+    }
+    let stub = |name: &str, body: &str| {
+        let file = at("bin").join(name);
+        std::fs::write(&file, format!("#!/bin/sh\n{body}\n")).unwrap();
+        std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o755)).unwrap();
+    };
+    stub(
+        "systemctl",
+        &format!(
+            "case $1 in\n\
+             stop) rm -f {r}/running ;;\n\
+             restart) touch {r}/running ;;\n\
+             is-active) test -e {r}/running ;;\n\
+             esac",
+            r = root.display()
+        ),
+    );
+    stub("id", "echo backseat-relay");
+    stub("install", "eval \"cp \\${$(($# - 1))} \\${$#}\"");
+    stub("sleep", "true");
+    stub("ufw", "true");
+    stub("firewall-cmd", "exit 1");
+
+    let old = [
+        ("etc/key", "old key"),
+        ("etc/port", "1"),
+        ("etc/firewall", "none"),
+        ("unit", "old unit"),
+        ("program", "old program"),
+    ];
+    for (file, text) in old {
+        std::fs::write(at(file), text).unwrap();
+    }
+    std::fs::write(at("running"), "").unwrap();
+    std::fs::write(at("work/key"), "new key").unwrap();
+    std::fs::write(at("work/relay"), "new program").unwrap();
+
+    let script = INSTALL
+        .replace(
+            "etc=/etc/backseat-relay\n",
+            &format!("etc={}\n", at("etc").display()),
+        )
+        .replace(
+            "unit=/etc/systemd/system/backseat-relay.service\n",
+            &format!("unit={}\n", at("unit").display()),
+        )
+        .replace(
+            "program=/usr/local/bin/backseat-relay\n",
+            &format!("program={}\n", at("program").display()),
+        );
+    assert!(!script.contains("=/etc/") && !script.contains("=/usr/local/"));
+    std::fs::write(at("install.sh"), script).unwrap();
+
+    let path = format!("{}:{}", at("bin").display(), std::env::var("PATH").unwrap());
+    let ran = std::process::Command::new("sh")
+        .arg(at("install.sh"))
+        .arg(at("work"))
+        .env("PATH", path)
+        .output()
+        .unwrap();
+    assert_eq!(String::from_utf8_lossy(&ran.stdout), "fail start\n");
+    for (file, text) in old {
+        assert_eq!(std::fs::read_to_string(at(file)).unwrap(), text, "{file}");
+    }
+    assert!(at("running").exists(), "the old relay runs again");
 }
 
 #[test]
@@ -111,9 +258,35 @@ async fn installs_on_a_real_server_and_removes_again() {
     );
     let first = relay::Config::load(&here.data).unwrap().unwrap();
     assert_eq!(status(&here.data).unwrap().ssh_port, Some(server.port));
-    // Again, over the old one: the same key and port.
-    set_up(&here, &server, &say).await.unwrap();
+    // A relay that will not start leaves the old one running.
+    let broken = dir.path().join("broken");
+    std::fs::create_dir(&broken).unwrap();
+    for arch in ["x86_64", "aarch64"] {
+        std::fs::write(
+            broken.join(format!("backseat-relay-{arch}")),
+            "not a program",
+        )
+        .unwrap();
+    }
+    let bad = Here {
+        data: here.data.clone(),
+        socket: here.socket.clone(),
+        programs: broken,
+        keys: here.keys.clone(),
+        agent: false,
+    };
+    let error = set_up(&bad, &server, &say).await.unwrap_err();
+    println!("broken relay: {error}");
+    relay::check(&first).await.unwrap();
     assert!(relay::Config::load(&here.data).unwrap().unwrap() == first);
+
+    // Again, over the old one: the same port, and a new key that alone works.
+    set_up(&here, &server, &say).await.unwrap();
+    let second = relay::Config::load(&here.data).unwrap().unwrap();
+    assert_eq!(second.port, first.port);
+    assert!(second.key != first.key);
+    relay::check(&second).await.unwrap();
+    assert!(relay::check(&first).await.is_err());
 
     if !server.password.is_empty() {
         let wrong = Server {
@@ -158,5 +331,5 @@ async fn installs_on_a_real_server_and_removes_again() {
     }
     remove(&here, &server, &say).await.unwrap();
     assert!(relay::Config::load(&here.data).unwrap().is_none());
-    assert!(relay::check(&first).await.is_err());
+    assert!(relay::check(&second).await.is_err());
 }
