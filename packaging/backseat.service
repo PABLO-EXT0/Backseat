@@ -1,13 +1,13 @@
 [Unit]
 Description=Backseat: see and control this laptop from your phone
-PartOf=graphical-session.target
-After=graphical-session.target
 
 [Service]
-ExecStart=%h/.local/bin/backseat
+# Not every Hyprland or Sway session tells systemd about itself, so wait for the desktop's
+# socket and find what the program needs to reach it.
+ExecStart=/bin/sh -c 'until s=$$(ls -t "$$XDG_RUNTIME_DIR" | grep -m1 -x "wayland-[0-9]*"); do sleep 2; done; export WAYLAND_DISPLAY="$${WAYLAND_DISPLAY:-$$s}"; export HYPRLAND_INSTANCE_SIGNATURE="$${HYPRLAND_INSTANCE_SIGNATURE:-$$(ls -t "$$XDG_RUNTIME_DIR/hypr" 2>/dev/null | head -n 1)}"; exec "$$HOME/.local/bin/backseat"'
 StandardInput=null
-Restart=on-failure
+Restart=always
 RestartSec=3
 
 [Install]
-WantedBy=graphical-session.target
+WantedBy=default.target
