@@ -31,4 +31,6 @@ android {
 
 dependencies {
     implementation("com.journeyapps:zxing-android-embedded:4.3.0")
+    // The scanner asks for the camera through this and doesn't bring it along itself.
+    implementation("androidx.core:core:1.17.0")
 }
