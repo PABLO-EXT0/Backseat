@@ -74,6 +74,8 @@ jobs:
         run: gradle --no-daemon -p android-link test
       - name: Build the APKs
         run: gradle --no-daemon -p android :app:assembleDebug :app:assembleRelease
+      - name: Check that the release APK holds every class it uses
+        run: .github/scripts/check-apk.sh android/app/build/outputs/apk/release/app-release-unsigned.apk
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: backseat-debug-apk
