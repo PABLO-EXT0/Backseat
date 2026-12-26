@@ -6,6 +6,7 @@ pub mod desktop;
 pub mod flv;
 pub mod host;
 pub mod identity;
+mod jitter;
 pub mod keymap;
 pub mod linux;
 pub mod local;

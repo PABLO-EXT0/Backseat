@@ -3,23 +3,21 @@
 //! record "the default microphone" (a virtual machine's viewer among them)
 //! hear the phone. The old default comes back afterwards.
 
-use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::thread;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use anyhow::{Context, Result, anyhow};
 use pipewire as pw;
 use pw::properties::properties;
 use pw::spa;
 
+use crate::jitter::Jitter;
 use crate::log::log;
 
 pub const NODE: &str = "phone_remote_mic";
 const RATE: u32 = 48_000;
-/// Sound waiting longer than this is dropped, to keep the delay short.
-const MAX_WAITING: usize = RATE as usize * 2 / 5;
 const MIC: Takeover = Takeover {
     key: "default.configured.audio.source",
     node: NODE,
@@ -32,7 +30,7 @@ pub(crate) struct Takeover {
     pub node: &'static str,
 }
 
-type Ring = Arc<Mutex<VecDeque<u8>>>;
+type Ring = Arc<Mutex<Jitter>>;
 
 pub struct VirtualMic {
     ring: Ring,
@@ -94,10 +92,7 @@ impl VirtualMic {
 
 impl crate::desktop::Mic for VirtualMic {
     fn push(&mut self, samples: &[u8]) {
-        let mut ring = self.ring.lock().unwrap();
-        ring.extend(samples);
-        let extra = ring.len().saturating_sub(MAX_WAITING);
-        ring.drain(..extra + extra % 2);
+        self.ring.lock().unwrap().push(samples);
     }
 }
 
@@ -106,6 +101,7 @@ impl Drop for VirtualMic {
         if let Some(old) = self.old_default.take() {
             match restore_default(MIC, old.as_deref()) {
                 Ok(()) => {
+                    let_go(NODE);
                     let _ = std::fs::remove_file(&self.saved);
                 }
                 Err(e) => log(&format!(
@@ -164,6 +160,26 @@ pub(crate) fn restore_default(which: Takeover, old: Option<&str>) -> Result<()> 
     Ok(())
 }
 
+/// Waits for programs to be moved off a device that is about to go. Gone from under
+/// them, WirePlumber pauses the music and a call loses its sound.
+pub(crate) fn let_go(node: &str) {
+    let ours = format!("{node}:");
+    let until = Instant::now() + Duration::from_millis(1500);
+    while Instant::now() < until {
+        let linked = crate::host::command("pw-link")
+            .arg("-l")
+            .output()
+            .is_ok_and(|out| {
+                out.status.success() && String::from_utf8_lossy(&out.stdout).contains(&ours)
+            });
+        if !linked {
+            return;
+        }
+        thread::sleep(Duration::from_millis(30));
+    }
+    log("sound: something stayed on the phone's device");
+}
+
 fn run(
     ring: Ring,
     stopped: pw::channel::Receiver<()>,
@@ -191,8 +207,8 @@ fn run(
     )?;
 
     let _listener = stream
-        .add_local_listener_with_user_data(ring)
-        .process(|stream, ring| {
+        .add_local_listener_with_user_data((ring, [0i16; 8192]))
+        .process(|stream, (ring, piece)| {
             let Some(mut buffer) = stream.dequeue_buffer() else {
                 return;
             };
@@ -201,13 +217,12 @@ fn run(
             let mut bytes = 0;
             if let Some(out) = data.data() {
                 let frames = if wanted > 0 { wanted } else { 480 };
-                bytes = (frames * 2).min(out.len() / 2 * 2);
-                let mut ring = ring.lock().unwrap();
-                let have = ring.len().min(bytes) / 2 * 2;
-                for (to, from) in out[..have].iter_mut().zip(ring.drain(..have)) {
-                    *to = from;
+                let frames = frames.min(out.len() / 2).min(piece.len());
+                ring.lock().unwrap().pull(&mut piece[..frames]);
+                for (to, from) in out.as_chunks_mut::<2>().0.iter_mut().zip(&piece[..frames]) {
+                    *to = from.to_le_bytes();
                 }
-                out[have..bytes].fill(0);
+                bytes = frames * 2;
             }
             let chunk = data.chunk_mut();
             *chunk.offset_mut() = 0;
