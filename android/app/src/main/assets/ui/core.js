@@ -17,6 +17,9 @@ let cover = 0; // how much of the picture the keyboard lies over: the picture ke
 function pan(x, y) { const w = V.w / px(), h = (V.h - cover) / px(); view.x = w >= D.w ? (D.w - w) / 2 : clamp(x, 0, D.w - w); view.y = h >= D.h ? (D.h - V.h / px()) / 2 + cover / px() / 2 : clamp(y, 0, D.h - h); }
 function zoom(z, ax = cur.x, ay = cur.y) { const o = px(), sx = (ax - view.x) * o, sy = (ay - view.y) * o; view.z = clamp(z, fitZ(), 7); pan(ax - sx / px(), ay - sy / px()); }
 function follow() { const w = V.w / px(), h = (V.h - cover) / px(), m = .14, { x, y } = cur; pan(clamp(view.x, x - w * (1 - m), x - w * m), clamp(view.y, y - h * (1 - m), y - h * m)); }
+let cam = null;
+function glide(change) { const a = { ...view }; change(); if (still) return; cam = { a, b: { ...view }, t: 0 }; Object.assign(view, a); }
+function glideStep(dt) { if (!cam) return; cam.t = Math.min(1, cam.t + dt / .3); const k = 1 - (1 - cam.t) ** 3; for (const q in view) view[q] = lerp(cam.a[q], cam.b[q], k); if (cam.t === 1) cam = null; }
 const spot = (el, e) => { const r = el.getBoundingClientRect(); return [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height]; };
 
 /* ---- what goes to the laptop ---- */
@@ -39,7 +42,7 @@ function typeKey(key) { flush(); send({ t: 'key', key, mods: mask(1) }); spend()
 function typeText(text) { flush(); send({ t: 'text', text }); }
 const act = action => send({ t: 'action', action });
 
-function tip(t) { const e = $('.tip', root); e.textContent = t; e.classList.add('up'); tipT = 2.200; }
+function tip(t, bad) { const e = $('.tip', root); e.textContent = t; e.classList.add('up'); tipT = 2.200; FX.tip(bad); }
 function sync() {
   const on = st.link === 'on', s = root.dataset; s.link = st.link; root.classList.toggle('land', L); root.classList.toggle('kb', st.kb); root.classList.toggle('read', st.read);
   const slow = on && st.delay > 350;
@@ -49,21 +52,22 @@ function sync() {
   for (const q of ['.pad', '.scr', '.keys', '.wheel', '.dock']) $(q, root).toggleAttribute('inert', !on); $('.drawer', root).toggleAttribute('inert', !st.kb);
   for (const b of root.querySelectorAll('[data-k]')) { const k = b.dataset.k, p = k === 'keys' ? st.kb : k === 'full' ? L : !!st[k]; b.setAttribute('aria-pressed', p); if (k === 'full') b.innerHTML = icon(L ? 'out' : 'full') + `<em>${L ? 'Leave' : 'Full'}</em>`; if (k === 'mic') $('em', b).textContent = st.mic ? 'Mic is on' : 'Mic'; }
   $('.clip', root).textContent = st.clip || 'the last thing copied there';
-  modsUp(); wheelText();
+  modsUp(); wheelText(); FX.sync();
 }
 function modsUp() { for (const b of root.querySelectorAll('[data-m]')) { b.dataset.on = mods[b.dataset.m]; b.setAttribute('aria-pressed', !!mods[b.dataset.m]); } root.classList.toggle('caps', !!mods.Shift); }
 function wheelText() { $('.wheel b', root).textContent = st.wheel === 'ws' ? '⇅' : '↕'; $('.wheel small', root).textContent = st.wheel === 'ws' ? 'Work\nspace' : 'Scroll'; }
 /* lets go of everything: used when the link drops or closes */
 function drop() { for (const m in mods) mods[m] = 0; heldSent = 0; pend.dx = pend.dy = pend.sx = pend.sy = 0; Object.assign(st, { read: false, mic: false, clip: '' }); if (st.kb) keyboard(false); }
-function keyboard(open) { st.kb = open; st.imeSeen = false; if (!open) { st.ime = 0; $('#paste', root).blur(); } N.keyboard(open); }
+function keyboard(open) { st.kb = open; st.imeSeen = false; if (!open) { st.ime = 0; $('#paste', root).blur(); } N.keyboard(open); FX.keyboard(open); }
 function bye() { drop(); st.full = false; N.full(false); N.close(); }
 function press(k) {
   if (k === 'mic') { buzz(15); N.mic(!st.mic); return; }
   if (k === 'cam') return tip('The camera isn’t ready yet');
   if (k === 'keys') { keyboard(!st.kb); size(); return; }
   if (k === 'full') { st.full = !st.full; st.read = false; N.full(st.full); }
-  if (k === 'read') { st.read = !st.read; if (st.read) { size(); zoomWindow(null); send({ t: 'window_at' }); return; } }
-  view.z = 1; size(); if (!st.read) { view.z = L ? fitZ() : 1; pan(view.x, view.y); }
+  if (k === 'read') { st.read = !st.read; if (st.read) { size(); glide(() => zoomWindow(null)); send({ t: 'window_at' }); return; } }
+  const from = { ...view }; view.z = 1; size(); if (!st.read) { view.z = L ? fitZ() : 1; pan(view.x, view.y); }
+  if (k === 'read') { const to = { ...view }; Object.assign(view, from); glide(() => Object.assign(view, to)); }
 }
 /* Read: the window under the pointer, as large as it can be. Until the laptop says where it is, a close look around the pointer. */
 function zoomWindow(win) {
@@ -76,17 +80,17 @@ function zoomWindow(win) {
 const NAMES = { Esc: 'escape', Tab: 'tab', Enter: 'enter', Backspace: 'backspace', Del: 'delete', Home: 'home', Left: 'left', Up: 'up', Down: 'down', Right: 'right', PgUp: 'page_up', PgDn: 'page_down', PrtSc: 'print', Ins: 'insert' };
 function key(k) { buzz(8); typeKey(NAMES[k] || k.toLowerCase()); }
 function sendBox() { const i = $('#paste', root); if (!i.value) return tip('Type something first'); typeText(i.value); i.value = ''; tip('Typed on the laptop'); }
-let modT = {}; function mod(m) { buzz(10); const n = performance.now(); mods[m] = mods[m] === 1 && n - modT[m] < 400 ? 2 : mods[m] ? 0 : 1; modT[m] = n; if (mods[m] === 2) tip(m + ' stays down. Tap it to let go'); holdMods(); modsUp(); }
+let modT = {}; function mod(m) { buzz(10); const n = performance.now(); mods[m] = mods[m] === 1 && n - modT[m] < 400 ? 2 : mods[m] ? 0 : 1; modT[m] = n; if (mods[m] === 2) tip(m + ' stays down. Tap it to let go'); holdMods(); modsUp(); FX.mod($(`[data-m=${m}]`, st.kb ? $('.pages', root) : $('.keys', root))); }
 function action(a) {
   if (a === 'paste') { const t = N.clipboardRead(); if (!t) return tip('Your phone has nothing copied'); typeText(t); tip('Typed where the laptop’s cursor is'); }
   else if (a === 'grab') { if (!st.clip) return tip('Copy something on the laptop first'); N.clipboardWrite(st.clip); tip('Copied to your phone'); }
-  else if (a === 'send') sendBox(); else act({ play: 'play_pause', vd: 'volume_down', vu: 'volume_up', lock: 'lock' }[a]);
+  else if (a === 'send') sendBox(); else if (a === 'lock') { act('lock'); FX.lockLaptop(); } else act({ play: 'play_pause', vd: 'volume_down', vu: 'volume_up', lock: 'lock' }[a]);
 }
 
 /* ---- the finer pointer under the picture ---- */
 function touchpad(el) {
   const ps = new Map(); let far = 0, t0 = 0, last = 0, armed = false, dragging = false; const at = e => { [st.tx, st.ty] = spot(el, e).map(v => clamp(v)); };
-  el.onpointerdown = e => { el.setPointerCapture(e.pointerId); ps.set(e.pointerId, [e.clientX, e.clientY]); far = 0; t0 = performance.now(); armed = ps.size === 1 && t0 - last < 300; st.touch = true; at(e); };
+  el.onpointerdown = e => { cam = null; el.setPointerCapture(e.pointerId); ps.set(e.pointerId, [e.clientX, e.clientY]); far = 0; t0 = performance.now(); armed = ps.size === 1 && t0 - last < 300; st.touch = true; at(e); };
   el.onpointermove = e => { const o = ps.get(e.pointerId); if (!o) return; at(e); const dx = e.clientX - o[0], dy = e.clientY - o[1]; ps.set(e.pointerId, [e.clientX, e.clientY]); far += Math.hypot(dx, dy); const f = 2 / Math.sqrt(view.z) * (1 + Math.min(1, Math.hypot(dx, dy) / 16));
     if (armed && !dragging && far >= 7) { dragging = true; holdMods(mask(1)); button('left', true); buzz(15); }
     if (ps.size > 1) scrollBy(-dy * 1.500); else { move(dx * f, dy * f); follow(); } };
@@ -96,22 +100,22 @@ function touchpad(el) {
 function glass(el) {
   const ps = new Map(); let far = 0, held = 0, was = false, last = 0, lx = 0, ly = 0, gap = 0, many = false, armed = false, dragging = false, from = null;
   const desky = ([u, v]) => [view.x + u * V.w / px(), view.y + v * V.h / px()], mid = () => { const a = [...ps.values()]; return [a.reduce((s, p) => s + p[0], 0) / a.length, a.reduce((s, p) => s + p[1], 0) / a.length]; }, wide = () => { const a = [...ps.values()]; return a.length > 1 ? Math.hypot((a[0][0] - a[1][0]) * V.w, (a[0][1] - a[1][1]) * V.h) : 0; };
-  el.onpointerdown = e => { el.setPointerCapture(e.pointerId); ps.set(e.pointerId, spot(el, e)); gap = wide(); if (ps.size > 1) { many = true; clearTimeout(held); return; } many = was = false; far = 0; lx = e.clientX; ly = e.clientY; from = desky(spot(el, e)); armed = performance.now() - last < 330; if (!armed) held = setTimeout(() => { was = true; point(...from); click('right'); buzz(20); }, 480); };
-  el.onpointermove = e => { if (!ps.has(e.pointerId)) return; const a = mid(); ps.set(e.pointerId, spot(el, e)); const b = mid(), dx = (b[0] - a[0]) * V.w / px(), dy = (b[1] - a[1]) * V.h / px(); far = Math.max(far, Math.hypot(e.clientX - lx, e.clientY - ly)); if (far > 9) clearTimeout(held); if (was || far <= 9 && !many) return;
+  el.onpointerdown = e => { cam = null; el.setPointerCapture(e.pointerId); ps.set(e.pointerId, spot(el, e)); gap = wide(); if (ps.size > 1) { many = true; clearTimeout(held); FX.unpress(); return; } many = was = false; far = 0; lx = e.clientX; ly = e.clientY; from = desky(spot(el, e)); armed = performance.now() - last < 330; if (!armed) { FX.press(e); held = setTimeout(() => { was = true; point(...from); click('right'); buzz(20); FX.unpress(); FX.tap(e, '#f3cf63', 60); }, 480); } };
+  el.onpointermove = e => { if (!ps.has(e.pointerId)) return; const a = mid(); ps.set(e.pointerId, spot(el, e)); const b = mid(), dx = (b[0] - a[0]) * V.w / px(), dy = (b[1] - a[1]) * V.h / px(); far = Math.max(far, Math.hypot(e.clientX - lx, e.clientY - ly)); if (far > 9) { clearTimeout(held); FX.unpress(); } if (was || far <= 9 && !many) return;
     if (many) { const g = wide(); if (gap && g) zoom(view.z * g / gap, ...desky(b)); gap = g; if (view.z <= fitZ() * 1.020) { scrollBy(-dy); return; } }
     else if (armed) { if (!dragging) { dragging = true; point(...from); holdMods(mask(1)); button('left', true); buzz(15); } point(...desky(spot(el, e))); return; }
     if (view.z > fitZ() * 1.020 || cover) pan(view.x - dx, view.y - dy); else if (!many) scrollBy(-dy); };
-  el.onpointerup = el.onpointercancel = e => { if (!ps.has(e.pointerId)) return; ps.delete(e.pointerId); clearTimeout(held); gap = wide(); if (dragging) { dragging = false; button('left', false); spend(); last = 0; return; } if (many || was || far > 9 || e.type !== 'pointerup') return; const n = performance.now();
+  el.onpointerup = el.onpointercancel = e => { if (!ps.has(e.pointerId)) return; ps.delete(e.pointerId); clearTimeout(held); FX.unpress(); gap = wide(); if (dragging) { dragging = false; button('left', false); spend(); last = 0; return; } if (many || was || far > 9 || e.type !== 'pointerup') return; const n = performance.now();
     // A second tap lands where the first did, so the laptop sees a double click.
-    if (armed) { click(); last = 0; } else { point(...desky(spot(el, e))); click(); last = n; } };
+    if (armed) { click(); last = 0; FX.tap(e, '#f3cf63', 48); } else { point(...desky(spot(el, e))); click(); last = n; FX.tap(e); } };
   el.oncontextmenu = e => e.preventDefault();
 }
 /* ---- the wheel: every notch is one workspace ---- */
-function roll(d) { drum += d; const n = Math.round(drum / 34); while (n !== notch) { const s = Math.sign(n - notch); notch += s; if (st.wheel === 'ws') { act(s > 0 ? 'workspace_previous' : 'workspace_next'); buzz(12); } else { scrollBy(-s * 40); buzz(4); } } }
+function roll(d) { drum += d; const n = Math.round(drum / 34); while (n !== notch) { const s = Math.sign(n - notch); notch += s; FX.notch(s); if (st.wheel === 'ws') { act(s > 0 ? 'workspace_previous' : 'workspace_next'); buzz(12); } else { scrollBy(-s * 40); buzz(4); } } }
 function wheel(el) {
   let y = null, far = 0; el.onpointerdown = e => { el.setPointerCapture(e.pointerId); y = e.clientY; far = 0; };
   el.onpointermove = e => { if (y === null) return; const d = e.clientY - y; y = e.clientY; far += Math.abs(d); roll(d); };
-  el.onpointerup = el.onpointercancel = () => { if (y === null) return; y = null; if (far < 6) { st.wheel = st.wheel === 'ws' ? 'scroll' : 'ws'; tip(st.wheel === 'ws' ? 'The wheel moves between workspaces' : 'The wheel scrolls the page'); wheelText(); } };
+  el.onpointerup = el.onpointercancel = () => { if (y === null) return; y = null; if (far < 6) { st.wheel = st.wheel === 'ws' ? 'scroll' : 'ws'; tip(st.wheel === 'ws' ? 'The wheel moves between workspaces' : 'The wheel scrolls the page'); wheelText(); FX.flip(); } };
 }
 /* ---- building the page ---- */
 const K = (k, t = k) => k in mods ? `<button type="button" data-m="${k}">${t}</button>` : `<button type="button" data-key="${k}">${t}</button>`;
@@ -123,7 +127,7 @@ const PAGES = [
   `<button type="button" data-a="play">Play, pause</button><button type="button" data-a="vd">Quieter</button><button type="button" data-a="vu">Louder</button><button type="button" data-a="lock">Lock laptop</button>`];
 function mount(name, host) {
   look = LOOKS[name]; root = document.createElement('div'); root.className = 'look ' + name;
-  root.innerHTML = `<canvas aria-hidden="true"></canvas><div class="st" role="status"><b></b><span></span></div><button type="button" class="bye">Close</button><div class="pad" tabindex="0" role="application" aria-label="Touchpad. Drag to move the pointer, tap to click"></div><div class="scr" tabindex="0" role="application" aria-label="Laptop screen. Tap to click, hold for right click, pinch to zoom"></div><button type="button" class="open" aria-label="Hold to open the laptop">${icon('finger')}<span>${look.hint}</span></button><div class="wheel" tabindex="0" role="slider" aria-label="Wheel. Turn it to change workspace, tap it to scroll instead" aria-valuemin="1" aria-valuemax="5" aria-valuenow="1"><i></i><div><b></b><small></small></div></div><div class="keys">${MAIN}</div><div class="dock">${[['cam', 'Camera'], ['read', 'Read'], ['mic', 'Mic'], ['keys', 'Keyboard'], ['full', 'Full']].map(([k, n]) => `<button type="button" data-k="${k}">${icon(k)}<em>${n}</em></button>`).join('')}</div><section class="drawer" aria-label="Keyboard"><div class="pages">${PAGES.map((p, i) => `<div class="p${i}">${p}</div>`).join('')}</div><nav>${['Keys', 'Copy and paste', 'F keys', 'Laptop'].map((n, i) => `<button type="button" data-p="${i}">${n}</button>`).join('')}<button type="button" data-k="keys" aria-label="Close keyboard">${icon('x')}</button></nav></section><div class="pair" hidden><h2>Pair with your laptop</h2><p>On the laptop, start Backseat and type <code>pair</code>. It shows a code and a link that work for two minutes.</p><button type="button" data-pair="scan">Scan the code</button><button type="button" data-pair="paste">Paste the link I copied</button></div><div class="tip" role="status"></div>`;
+  root.innerHTML = `<canvas aria-hidden="true"></canvas><div class="st" role="status"><b></b><span></span></div><button type="button" class="bye">Close</button><div class="pad" tabindex="0" role="application" aria-label="Touchpad. Drag to move the pointer, tap to click"></div><div class="scr" tabindex="0" role="application" aria-label="Laptop screen. Tap to click, hold for right click, pinch to zoom"></div><button type="button" class="open" aria-label="Hold to open the laptop">${icon('finger')}<span>${look.hint}</span></button><div class="wheel" tabindex="0" role="slider" aria-label="Wheel. Turn it to change workspace, tap it to scroll instead" aria-valuemin="1" aria-valuemax="5" aria-valuenow="1"><i></i><div><b></b><small></small></div></div><div class="keys">${MAIN}</div><div class="dock">${[['cam', 'Camera'], ['read', 'Read'], ['mic', 'Mic'], ['keys', 'Keyboard'], ['full', 'Full']].map(([k, n]) => `<button type="button" data-k="${k}">${icon(k)}<em>${n}</em></button>`).join('')}</div><section class="drawer" aria-label="Keyboard"><div class="pages">${PAGES.map((p, i) => `<div class="p${i}">${p}</div>`).join('')}</div><nav><i class="pill"></i>${['Keys', 'Copy and paste', 'F keys', 'Laptop'].map((n, i) => `<button type="button" data-p="${i}">${n}</button>`).join('')}<button type="button" data-k="keys" aria-label="Close keyboard">${icon('x')}</button></nav></section><div class="pair" hidden><h2>Pair with your laptop</h2><p>On the laptop, start Backseat and type <code>pair</code>. It shows a code and a link that work for two minutes.</p><button type="button" data-pair="scan">Scan the code</button><button type="button" data-pair="paste">Paste the link I copied</button></div><div class="tip" role="status"></div>`;
   host.replaceChildren(root); cv = $('canvas', root); c = cv.getContext('2d'); touchpad($('.pad', root)); glass($('.scr', root)); wheel($('.wheel', root)); $('.bye', root).onclick = bye;
   const o = $('.open', root), go = () => { if (st.link === 'off') st.holding = true; }, stop = () => { if (st.holding) { st.holding = false; if (st.hold < .4) tip('Keep your finger on it'); } };
   o.onpointerdown = e => { o.setPointerCapture(e.pointerId); go(); }; o.onpointerup = o.onpointercancel = stop; o.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } }; o.onkeyup = stop; o.oncontextmenu = e => e.preventDefault();
@@ -132,11 +136,11 @@ function mount(name, host) {
   root.addEventListener('mousedown', e => { if (e.target.id !== 'paste') e.preventDefault(); });
   const pi = $('#paste', root); pi.onkeydown = e => { if (e.key === 'Enter') sendBox(); };
   // The phone's keyboard types straight to the laptop, except while this box has it.
-  pi.onpointerdown = () => N.box(true); pi.onblur = () => N.box(false); page(0); size();
+  pi.onpointerdown = () => N.box(true); pi.onblur = () => N.box(false); page(0); size(); FX.mount();
 }
-function page(n) { st.page = n; if (n !== 1) $('#paste', root).blur(); root.querySelectorAll('[data-p]').forEach((b, i) => b.setAttribute('aria-current', i === n)); }
+function page(n) { st.page = n; if (n !== 1) $('#paste', root).blur(); root.querySelectorAll('[data-p]').forEach((b, i) => b.setAttribute('aria-current', i === n)); FX.page(n); }
 function size() {
-  if (!root) return; const h = root.parentElement; W = h.clientWidth; H = h.clientHeight; L = W > H; if (L && !st.full) st.read = false;
+  if (!root) return; cam = null; const h = root.parentElement; W = h.clientWidth; H = h.clientHeight; L = W > H; if (L && !st.full) st.read = false;
   Object.assign(root.style, { width: W + 'px', height: H + 'px' }); const d = Math.min(3, devicePixelRatio || 1); cv.width = W * d; cv.height = H * d; c.setTransform(d, 0, 0, d, 0, 0);
   const put = (q, x, y, w, hh) => Object.assign($(q, root).style, { left: x + 'px', top: y + 'px', width: w + 'px', height: hh + 'px' });
   const ime = st.kb ? st.ime : 0;
@@ -151,8 +155,8 @@ function step(dt) {
   if (st.holding) { st.hold += dt / .7; if (st.hold >= 1) { st.holding = false; st.hold = 0; buzz(20); N.unlock(); } } else st.hold = Math.max(0, st.hold - dt * 2.500);
   if (st.link === 'join') st.joinT += dt;
   st.level = ease(st.level, st.mic ? st.heard : 0, dt, 18); if (tipT > 0 && (tipT -= dt) <= 0) $('.tip', root).classList.remove('up');
-  $('.wheel i', root).style.backgroundPositionY = drum + 'px'; flush();
-  c.clearRect(0, 0, W, H); look.back(dt, st.t); picture(st.t); look.front?.(dt, st.t); place();
+  $('.wheel i', root).style.backgroundPositionY = drum + 'px'; flush(); glideStep(dt);
+  c.clearRect(0, 0, W, H); look.back(dt, st.t); picture(st.t); look.front?.(dt, st.t); place(); FX.frame(dt);
 }
 /* Tells the app where to draw the laptop: the part of the window the picture covers, and which part of the laptop's screen that is. */
 function place() {
@@ -164,23 +168,23 @@ function place() {
 }
 function picture(t) {
   c.save(); c.beginPath(); c.rect(V.x, V.y, V.w, V.h); c.clip(); c.fillStyle = '#08070a'; c.fillRect(V.x, V.y, V.w, V.h);
-  if (st.link === 'join') { const k = st.joinT, n = 3 - Math.floor(k / .45), f = k % .45 / .45, x = V.x + V.w / 2, y = V.y + V.h / 2, r = V.h * .36; c.fillStyle = '#d9cdb8'; c.fillRect(V.x, V.y, V.w, V.h); c.fillStyle = '#a99d8a'; c.beginPath(); c.moveTo(x, y); c.arc(x, y, V.w, -Math.PI / 2, -Math.PI / 2 + f * TAU); c.fill(); c.strokeStyle = '#2a211c'; c.lineWidth = 3; for (const q of [r, r * .86]) { c.beginPath(); c.arc(x, y, q, 0, TAU); c.stroke(); } c.beginPath(); c.moveTo(V.x, y); c.lineTo(V.x + V.w, y); c.moveTo(x, V.y); c.lineTo(x, V.y + V.h); c.stroke(); c.fillStyle = '#2a211c'; c.font = `${r * 1.500}px League, Impact, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(Math.max(1, n), x, y + r * .06); c.textAlign = 'left'; c.textBaseline = 'alphabetic'; }
+  if (st.link === 'join') look.join(t, st.joinT);
   else if (st.link !== 'on') look.idle(t); c.restore();
 }
 /* ---- what the app tells the page ---- */
 window.BS = {
   state(m) {
-    const was = st.link; if (m.width) { laptop.w = m.width; laptop.h = m.height; D.h = D.w * m.height / m.width; }
+    const was = st.link, mic = st.mic; if (m.width) { laptop.w = m.width; laptop.h = m.height; D.h = D.w * m.height / m.width; }
     if (m.link !== undefined) st.link = m.link; if (m.mic !== undefined) st.mic = m.mic;
     if (st.link !== was) { if (st.link === 'join') st.joinT = 0; if (st.link === 'on') { st.joined = 0; heldSent = 0; holdMods(); buzz(25); } if (was === 'on') drop(); if (st.link === 'off' || st.link === 'unpaired') { if (st.full) { st.full = false; N.full(false); } } }
-    size(); if (m.why) tip(m.why);
+    size(); if (st.link !== was) FX.link(was, st.link); if (st.mic !== mic) FX.mic(st.mic); if (m.why) tip(m.why, st.link !== 'on' && was !== 'unpaired');
   },
   delay(ms) { st.delay = ms; sync(); },
   ime(h) { if (!st.kb) return; if (h > 0) st.imeSeen = true; else if (st.imeSeen) { keyboard(false); size(); return; } st.ime = h; size(); if (h > 0) follow(); },
   typed(text) { if (text.length === 1 && mask(1)) typeKey(text.toLowerCase()); else typeText(text); },
   press(name) { typeKey(name); },
   clip(text) { st.clip = text; sync(); },
-  window(w) { zoomWindow(w); },
+  window(w) { glide(() => zoomWindow(w)); },
   level(v) { st.heard = v; },
   name(n) { st.name = n; sync(); },
   tip(t) { tip(t); },

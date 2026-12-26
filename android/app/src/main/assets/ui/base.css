@@ -1,5 +1,5 @@
 @font-face{font-family:Figtree;src:url(fonts/figtree.woff2);font-weight:300 900}@font-face{font-family:League;src:url(fonts/league-gothic.woff2)}
-:root{color-scheme:dark}*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none}
+:root{color-scheme:dark;--spring:linear(0,.009,.035 2.1%,.141 4.4%,.723 12.9%,.938 16.7%,1.017,1.077,1.121,1.149 24.3%,1.159,1.163,1.161,1.154 29.9%,1.129 32.8%,1.051 39.6%,1.017 43.1%,.991,.977 51%,.974 53.8%,.975 57.1%,.997 69.8%,1.003 76.9%,1)}*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}html,body{height:100%;margin:0;overflow:hidden;overscroll-behavior:none}
 body{background:transparent;color:#f4ebdf;font:500 17px/1.45 Figtree,system-ui,sans-serif}button,input{font:inherit;color:inherit;border:0}button{background:none;cursor:pointer;padding:0;-webkit-tap-highlight-color:transparent}:focus-visible{outline:3px solid #fff;outline-offset:2px}
 #host{position:fixed;inset:0;overflow:hidden}
 .look{position:absolute;left:0;top:0;transform-origin:0 0;overflow:hidden;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:none;color:#fff3e2}.look>canvas{position:absolute;inset:0;width:100%;height:100%}
@@ -8,7 +8,7 @@ body{background:transparent;color:#f4ebdf;font:500 17px/1.45 Figtree,system-ui,s
 svg{width:25px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
 [inert]{opacity:.5}.pad[inert],.scr[inert],.drawer[inert]{opacity:1}
 /* keys are solid pieces that go down when pressed */
-.keys{display:grid;grid-template-columns:repeat(6,1fr);gap:8px 6px;padding:13px 10px 5px}.keys button,.pages button{border-radius:11px;background:var(--key);color:var(--keyi);font-weight:800;font-size:15px;box-shadow:0 4px 0 var(--keys);transition:transform .06s,box-shadow .06s}.keys button:active,.pages button:active,[data-on="1"],[data-on="2"]{transform:translateY(3px);box-shadow:0 1px 0 var(--keys)!important}
+.keys{display:grid;grid-template-columns:repeat(6,1fr);gap:8px 6px;padding:13px 10px 5px}.keys button,.pages button{border-radius:11px;background:var(--key);color:var(--keyi);font-weight:800;font-size:15px;box-shadow:0 4px 0 var(--keys)}.keys button:active,.pages button:active,[data-on="1"],[data-on="2"]{transform:translateY(3px);box-shadow:0 1px 0 var(--keys)!important}
 .keys [data-m],.pages [data-m]{background:var(--mod);color:var(--modi);box-shadow:0 4px 0 var(--mods)}.look [data-on="1"]{background:#fff;color:#241014}.look [data-on="2"]{background:#ff7a4d;color:#2a0d04}
 .wheel{border-radius:20px;background:#0b080a;box-shadow:inset 0 0 0 4px var(--rim),0 5px 0 #0006;overflow:hidden;cursor:ns-resize}.wheel i{position:absolute;inset:7px;border-radius:14px;background:repeating-linear-gradient(0deg,var(--w1) 0 20px,var(--w2) 20px 34px)}.wheel::after{content:"";position:absolute;inset:7px;border-radius:14px;background:linear-gradient(#000d,#0000 32%,#fff3 48%,#0000 66%,#000d);pointer-events:none}.wheel div{position:absolute;left:7px;right:7px;top:50%;transform:translateY(-50%);z-index:1;text-align:center;background:#0c090bd9;padding:4px 0 6px;pointer-events:none}.wheel b{display:block;font:400 34px/1 League,sans-serif}.wheel small{display:block;font-size:13px;font-weight:700;line-height:1.05;white-space:pre-line}
 .dock{display:grid;grid-template-columns:1fr 1fr 1.25fr 1fr 1fr;gap:6px;padding:9px 10px 10px}.dock button{border-radius:15px;background:var(--dock);display:grid;place-content:center;justify-items:center;gap:3px;box-shadow:0 4px 0 #0005}.dock em{font:700 13px/1.1 Figtree,sans-serif}.dock button[aria-pressed=true]{background:#fff3e2;color:#241014}.dock [data-k=mic]{background:#e8452f}.dock [data-k=mic][aria-pressed=true]{background:#fff;color:#c02a16;box-shadow:0 0 0 4px #ff6a4d}.dock [data-k=mic] svg{width:32px}
@@ -20,9 +20,30 @@ svg{width:25px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:rou
 .land .st{display:none}.land .bye{display:none}.land .keys{grid-template-columns:1fr 1fr;grid-template-rows:repeat(6,1fr);gap:7px 5px;padding:8px 5px 11px}.land .keys button{font-size:12px;letter-spacing:-.02em}.land .dock{grid-template-columns:1fr 1fr;grid-template-rows:repeat(3,1fr);gap:7px 6px;padding:4px 8px 11px}.land .dock em{display:none}.land .dock [data-k=mic]{grid-column:1/3;grid-row:1}.land .dock svg{width:24px}.land .pages{height:58px}.land .pages>div{padding:7px 8px;gap:5px;grid-template-columns:repeat(14,1fr)}.land .pages .p1{grid-template-columns:1.7fr 1fr 1fr;grid-template-rows:1fr}.land .p1 .say{grid-column:1}.land .pages .p3{grid-template-columns:repeat(4,1fr)}.land .drawer nav{position:absolute;right:0;top:-38px;background:var(--draw);border-radius:14px 0 0 0}
 
 .flight{--go:#f3cf63;--goi:#173740;--key:#e8edf0;--keyi:#17313a;--keys:#94a7ad;--mod:#f3cf63;--modi:#3a2c05;--mods:#ad8c2c;--rim:#6b6e76;--w1:#9fb3b8;--w2:#4f6267;--dock:#0e252c;--draw:#173740}
-@media(prefers-reduced-motion:reduce){.drawer,.tip{transition:none}}
 /* The bar sits on top of the phone's keyboard. */
 .look:not(.kb) .drawer{visibility:hidden}
 .pair{position:absolute;left:18px;right:18px;top:50%;transform:translateY(-50%);z-index:5;background:#173740;border-radius:24px;padding:22px 20px;text-align:center;box-shadow:0 10px 30px #0009;max-width:420px;margin:0 auto}
 .pair h2{font:400 36px/1 League,sans-serif;margin:0 0 8px}.pair p{margin:0 0 16px;font-size:15px;line-height:1.4}.pair code{font-weight:800}
 .pair button{display:block;width:100%;height:50px;margin-top:10px;border-radius:14px;background:var(--go);color:var(--goi);font-weight:800;box-shadow:0 4px 0 #0006}.pair button+button{background:#ffffff1a;color:#fff3e2}
+
+/* ---- motion: pressed things go down at once and spring back ---- */
+.keys button,.pages button,.dock button,.bye,.pair button,.drawer nav button{position:relative;transition:transform .5s var(--spring),box-shadow .3s,background-color .2s,color .2s}
+.look .down{transform:translateY(4px) scale(.93);transition-duration:.05s}
+.dock svg{transition:transform .5s var(--spring)}.dock .down svg{transform:scale(.75) rotate(-10deg);transition-duration:.05s}
+.bye{position:absolute}.look [data-on="1"],.look [data-on="2"]{animation:latch 1s ease-in-out infinite alternate}@keyframes latch{to{filter:brightness(.82)}}
+/* the finger key breathes until it is pressed */
+.open::before{content:"";position:absolute;inset:-4px;border-radius:50%;border:3px solid var(--go);animation:breathe 1.8s ease-out infinite;pointer-events:none}@keyframes breathe{from{transform:scale(1);opacity:.9}to{transform:scale(1.6);opacity:0}}
+.open svg{animation:throb 1.8s ease-in-out infinite}@keyframes throb{50%{transform:scale(1.12)}}
+/* a live mic rings */
+.dock [data-k=mic][aria-pressed=true]::before,.dock [data-k=mic][aria-pressed=true]::after{content:"";position:absolute;inset:0;border-radius:15px;border:3px solid #ff6a4d;animation:air 1.4s ease-out infinite;pointer-events:none}.dock [data-k=mic][aria-pressed=true]::after{animation-delay:.7s}@keyframes air{from{transform:scale(1);opacity:.9}to{transform:scale(1.28,1.42);opacity:0}}
+/* pieces fade away under the keyboard and while reading, instead of blinking out */
+.keys,.dock,.wheel,.pad{transition:opacity .25s,visibility 0s}.kb .keys,.kb .dock,.kb .wheel,.kb .pad,.read .wheel,.read .pad{opacity:0;transition:opacity .25s,visibility 0s .25s}
+.look:not(.kb) .drawer{transition:transform .3s ease-in,visibility 0s .3s}.look.kb .drawer{transition:transform .42s cubic-bezier(.2,.9,.3,1.12),top .18s ease-out}
+.drawer nav{position:relative}.drawer nav .pill{position:absolute;left:0;top:1px;height:36px;width:0;border-radius:99px;background:#fff2;transition:translate .5s var(--spring),width .5s var(--spring);pointer-events:none}.drawer nav [aria-current=true]{background:none}.land .drawer nav .pill{top:1px}
+.tip{transition:transform .5s var(--spring)}
+.spark{position:absolute;z-index:7;width:4px;height:12px;margin:-6px 0 0 -2px;border-radius:2px;pointer-events:none}
+.flash{left:50%;top:42%;translate:-50% -50%;z-index:6;pointer-events:none;text-align:center;border-radius:18px;padding:16px 30px;white-space:nowrap;box-shadow:0 14px 34px #000b}
+.flash b{display:block;font:400 42px/1.05 League,sans-serif}.flash small{display:block;font-weight:700;font-size:13px}
+.pass{background:#173740;color:#fff3e2;border:3px dashed #f3cf63}.pass b{color:#f3cf63;font-size:56px}
+.padlock{background:#173740;color:#f3cf63}.padlock svg{width:62px}.padlock b{font-size:30px}.padlock .shackle{animation:shut .45s .15s var(--spring) backwards}@keyframes shut{from{transform:translateY(-4px)}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}
