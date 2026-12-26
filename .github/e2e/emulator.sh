@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Boots an Android 16 emulator with a screen lock and the on-screen keyboard.
+# Boots an Android emulator with a screen lock and the on-screen keyboard.
 set -euo pipefail
 echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
 sudo udevadm control --reload-rules
@@ -19,6 +19,8 @@ ADB="$ANDROID_HOME/platform-tools/adb"
 timeout 600 bash -c "until [ \"\$($ADB shell getprop sys.boot_completed | tr -d '\r')\" = 1 ]; do sleep 5; done"
 "$ADB" shell settings put secure show_ime_with_hard_keyboard 1
 "$ADB" shell settings put global window_animation_scale 0
+# Android's one-time "Viewing full screen" box would sit over the app.
+"$ADB" shell settings put secure immersive_mode_confirmations confirmed
 "$ADB" shell settings put system screen_off_timeout 1800000
 "$ADB" shell svc power stayon true
 "$ADB" shell locksettings set-pin 1111
