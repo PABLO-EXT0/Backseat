@@ -1,5 +1,0 @@
-#!/bin/sh
-# Shows the pairing code and keeps the window open while the phone scans it.
-"$(dirname "$0")/backseat" pair
-printf '\nScan this with Backseat on your phone, then press Enter.'
-read -r _

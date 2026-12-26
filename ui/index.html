@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Backseat</title>
+<link rel="stylesheet" href="style.css">
+<script src="app.js" defer></script>
+</head>
+<body>
+<main>
+  <header>
+    <svg id="scene" viewBox="0 0 320 130" aria-hidden="true">
+      <g class="stars"><circle cx="24" cy="22" r="1.6"/><circle cx="72" cy="48" r="1.1"/><circle cx="118" cy="14" r="1.4"/><circle cx="196" cy="30" r="1"/><circle cx="244" cy="12" r="1.7"/><circle cx="292" cy="44" r="1.2"/><circle cx="158" cy="56" r="1"/><circle cx="44" cy="78" r="1"/></g>
+      <path class="route" d="M18 118 Q160 2 302 118"/>
+      <circle class="end" cx="18" cy="118" r="6"/>
+      <circle class="ring" cx="302" cy="118" r="7"/><circle class="end" cx="302" cy="118" r="6"/>
+      <g class="plane"><path d="M13 0c0 2-2 2.6-4 2.6H3l-6 9h-4l3-9h-4l-2 3h-3l1.4-5.6L-13-5.6h3l2 3h4l-3-9h4l6 9h6c2 0 4 .6 4 2.6z"/>
+        <animateMotion dur="7s" repeatCount="indefinite" rotate="auto" calcMode="spline" keyTimes="0;1" keySplines=".45 .1 .55 .9" path="M18 118 Q160 2 302 118"/></g>
+    </svg>
+    <h1>Backseat</h1>
+    <p id="status" role="status">Getting ready…</p>
+  </header>
+
+  <p id="problem" class="card problem" role="alert" hidden></p>
+
+  <section id="update" class="card" hidden>
+    <p><b id="newVersion"></b> is ready.</p>
+    <button type="button" id="install" class="main">Update now</button>
+  </section>
+
+  <section id="sound" class="card" hidden>
+    <p>Parts of your sound system are missing. The mic and volume need them.</p>
+    <button type="button" id="addSound" class="main">Add them</button>
+  </section>
+
+  <section id="firewall" class="card" hidden>
+    <p>Your firewall may stop your phone. Let phones on your home network reach Backseat.</p>
+    <button type="button" id="allow" class="main">Let my phone in</button>
+  </section>
+
+  <section class="card pairing">
+    <button type="button" id="pair" class="main big">Pair a phone</button>
+    <div id="code" hidden>
+      <img id="qr" alt="Code to scan with Backseat on your phone">
+      <p>Scan it with Backseat on your phone.<br><span id="left"></span></p>
+      <progress id="time" max="1" value="1"></progress>
+      <p class="link" id="link"></p>
+      <button type="button" id="cancel">Cancel</button>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Your phones</h2>
+    <ul id="phones"></ul>
+    <p id="none">No phone is paired yet.</p>
+  </section>
+
+  <label class="card switch">
+    <span><b>Run in the background</b><small>Starts when you log in, so your phone can reach this laptop with this window closed.</small></span>
+    <input type="checkbox" id="background">
+  </label>
+
+  <footer><span id="version"></span><button type="button" id="check">Check for updates</button></footer>
+</main>
+</body>
+</html>

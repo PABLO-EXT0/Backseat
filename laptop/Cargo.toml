@@ -9,7 +9,8 @@ base64 = "0.23.1"
 getrandom = "0.4.4"
 memfd = "0.6.6"
 pipewire = { version = "0.10.1", features = ["v0_3_49"] }
-qrcode = { version = "0.15.0", default-features = false, features = ["std"] }
+notify-rust = "4"
+qrcode = { version = "0.15.0", default-features = false, features = ["std", "svg"] }
 rcgen = "0.14.12"
 rustix = { version = "1.1.7", features = ["event", "pipe", "fs"] }
 serde = { version = "1.0.230", features = ["derive"] }

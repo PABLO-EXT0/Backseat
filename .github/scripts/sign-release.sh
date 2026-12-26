@@ -14,7 +14,7 @@ done
 # password would make it prompt, so an empty one is set explicitly.
 export TAURI_SIGNING_PRIVATE_KEY_PASSWORD="${TAURI_SIGNING_PRIVATE_KEY_PASSWORD:-}"
 
-LAPTOP="$DIR/backseat-laptop-${RELEASE_VERSION}-linux-x86_64.tar.gz"
+LAPTOP="$DIR/Backseat-${RELEASE_VERSION}-linux-x86_64.AppImage"
 APK="$DIR/Backseat-${RELEASE_VERSION}-android-arm64.apk"
 for file in "$LAPTOP" "$APK"; do
   test -s "$file" || { echo "Refusing to sign: $file is missing" >&2; exit 1; }

@@ -20,6 +20,15 @@ that wrote the code. **An independent review is still needed before any release.
 - Stopping the server, or starting it after it was killed, puts the laptop's
   default microphone back.
 
+## The laptop window
+- It loads only its own files, under a strict content policy, and has only its
+  own commands: pairing code, phone list and removal, background on or off,
+  updates, and the two below. Phone names are shown as plain text.
+- Two things ask for the password (`pkexec`), only when pressed: opening the
+  firewall (ufw or firewalld, port 47810, home network addresses only) and
+  installing missing sound tools. Both run fixed text.
+- Updates must carry the release key's signature for the offered version.
+
 ## Open
 - By default the server listens on every network the laptop joins
   (`PHONE_REMOTE_LISTEN` limits it). The app should offer chosen networks.

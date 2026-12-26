@@ -24,34 +24,40 @@ jobs:
         with:
           persist-credentials: false
       - name: Install system packages
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y libpipewire-0.3-dev libclang-dev pkg-config
+        run: .github/scripts/linux-packages.sh
       - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # v1
         with:
           toolchain: stable
           components: rustfmt, clippy
       - run: cargo fmt --all --check
-      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
-      - run: cargo test --workspace --locked
-      # The same download a release makes, installed into an empty home.
-      - name: Pack and install the laptop download
-        run: |
-          set -euo pipefail
-          cargo build --release --locked
-          .github/scripts/pack-laptop.sh target/release/phone-remote-host "$RUNNER_TEMP/laptop.tar.gz"
-          mkdir "$RUNNER_TEMP/unpacked" "$RUNNER_TEMP/home" "$RUNNER_TEMP/stubs"
-          tar -C "$RUNNER_TEMP/unpacked" -xzf "$RUNNER_TEMP/laptop.tar.gz"
-          for tool in systemctl ffmpeg pw-metadata wpctl; do
-            printf '#!/bin/sh\n' >"$RUNNER_TEMP/stubs/$tool"
-            chmod +x "$RUNNER_TEMP/stubs/$tool"
-          done
-          env -u XDG_CONFIG_HOME -u XDG_DATA_HOME HOME="$RUNNER_TEMP/home" PATH="$RUNNER_TEMP/stubs:$PATH" "$RUNNER_TEMP/unpacked/backseat/install.sh"
-          test -x "$RUNNER_TEMP/home/.local/bin/backseat"
-          test -f "$RUNNER_TEMP/home/.config/systemd/user/backseat.service"
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
           node-version: 22
+      # The app's build looks for the ffmpeg it ships.
+      - run: scripts/fetch-ffmpeg.sh
+      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - run: cargo test --workspace --locked
+      # The same download a release makes, set up in an empty home.
+      - name: Build the AppImage and let it set itself up
+        run: |
+          set -euo pipefail
+          npm ci --ignore-scripts --prefix .github/release
+          scripts/build-appimage.sh 9.9.9 "$RUNNER_TEMP/Backseat.AppImage"
+          mkdir -p "$RUNNER_TEMP/home/Downloads" "$RUNNER_TEMP/stubs"
+          mv "$RUNNER_TEMP/Backseat.AppImage" "$RUNNER_TEMP/home/Downloads/"
+          printf '#!/bin/sh\ncase "$*" in *is-active*) exit 3 ;; esac\n' >"$RUNNER_TEMP/stubs/systemctl"
+          chmod +x "$RUNNER_TEMP/stubs/systemctl"
+          env -u XDG_CONFIG_HOME -u XDG_DATA_HOME HOME="$RUNNER_TEMP/home" PATH="$RUNNER_TEMP/stubs:$PATH" \
+            APPIMAGE_EXTRACT_AND_RUN=1 timeout 120 "$RUNNER_TEMP/home/Downloads/Backseat.AppImage" --setup
+          test -x "$RUNNER_TEMP/home/.local/share/backseat/Backseat.AppImage"
+          grep -q -- '--service' "$RUNNER_TEMP/home/.config/systemd/user/backseat.service"
+          test -f "$RUNNER_TEMP/home/.local/share/applications/backseat.desktop"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: backseat-appimage
+          path: ${{ runner.temp }}/home/Downloads/Backseat.AppImage
+          if-no-files-found: error
+          retention-days: 7
       - name: Check the release scripts on made-up files
         run: |
           npm ci --ignore-scripts --prefix .github/release
@@ -120,7 +126,7 @@ jobs:
           sudo apt-get install -y libpipewire-0.3-dev libclang-dev pkg-config \
             sway foot wl-clipboard ffmpeg pipewire pipewire-pulse wireplumber pulseaudio-utils dbus
       - name: Build the laptop side
-        run: cargo build --locked
+        run: cargo build -p phone-remote-host --locked
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: backseat-debug-apk

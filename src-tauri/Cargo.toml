@@ -1,0 +1,21 @@
+[package]
+name = "backseat"
+version = "0.1.2"
+edition = "2024"
+license = "GPL-3.0-only"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+anyhow = "1.0.105"
+phone-remote-host = { path = "../laptop" }
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+tauri = { version = "2", features = [] }
+tauri-plugin-single-instance = "2"
+tauri-plugin-updater = "2.14.1"
+tokio = { version = "1.55.0", features = ["rt"] }
+
+[dev-dependencies]
+tempfile = "3"
