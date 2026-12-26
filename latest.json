@@ -1,17 +1,17 @@
 {
-  "version": "0.1.0",
-  "notes": "First release. The lock, the keyboard and the live connection have not been tried on a phone yet.\n\n- Merge pull request #1 from PABLO-EXT0/claude/project-thread-kjbje1 (79df221)\n- ci: run the emulator test by hand for now, and say what is untried in 0.1.0 (701a615)\n- ci: try three emulator setups and keep the logs when it dies (3c11e95)\n- fix: start the laptop side even where the session never tells systemd (e8d9fae)\n- ci: unlock the emulator, never hang, install into a clean home (0ab8502)\n- ci: checks, emulator run, laptop installer and the gated release (59a83be)\n- feat: the Android app in the Night flight look (476526c)\n- feat: the laptop side and the phone's link code (580e5e9)\n- chore: start Backseat with a README and the GPL-3.0 license (f3a4b7a)",
-  "pub_date": "2026-12-26T03:09:06Z",
+  "version": "0.1.1",
+  "notes": "- Merge pull request #2 from PABLO-EXT0/claude/project-thread-sh28r9 (6ad3ed8)\n- feat: bring the phone app to life with motion (40339fd)\n- Merge pull request #1 from PABLO-EXT0/claude/project-thread-kjbje1 (79df221)\n- ci: run the emulator test by hand for now, and say what is untried in 0.1.0 (701a615)\n- ci: try three emulator setups and keep the logs when it dies (3c11e95)\n- fix: start the laptop side even where the session never tells systemd (e8d9fae)\n- ci: unlock the emulator, never hang, install into a clean home (0ab8502)\n- ci: checks, emulator run, laptop installer and the gated release (59a83be)\n- feat: the Android app in the Night flight look (476526c)\n- feat: the laptop side and the phone's link code (580e5e9)",
+  "pub_date": "2026-12-26T03:43:52Z",
   "platforms": {
     "linux-x86_64": {
-      "url": "https://github.com/PABLO-EXT0/Backseat/releases/download/backseat-v0.1.0/backseat-laptop-0.1.0-linux-x86_64.tar.gz",
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSWk5VN3JQYUR2QXl1V25UTlkyRHN1eGtqQjlVS3dIOE1SbzFIZm03Z3UycWJzSXdTNmg4cGRpbnlMNXk1aVZraUZIUFRacWJBYzE2QytpMzFkSGFiRTNLYlZvTnJDOUFFPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MjU0NTQ1CWZpbGU6YmFja3NlYXQtbGFwdG9wLTAuMS4wLWxpbnV4LXg4Nl82NC50YXIuZ3oJdmVyc2lvbjowLjEuMAo5bUkvbHpkUXNKSkVaMTJpa0xqMlB3WHl0S0xaQmM3dlU2Nm1vcE5NQitQRTJqSlRYQ3JtOTJnM2RzRjNOTmNQNng3dXZKNm9IYURJd2xteklqei9Bdz09Cg==",
-      "sha256": "5c83810aea6f6d94a32c9d7e1a1933061af5fd4d9640bedd4690ee8a9a4dad9c"
+      "url": "https://github.com/PABLO-EXT0/Backseat/releases/download/backseat-v0.1.1/backseat-laptop-0.1.1-linux-x86_64.tar.gz",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSWk5VN3JQYUR2QXkvaEQrcGJzbUFUMU4wVjFmSUM1cFJhM2NIVzhJWlBPK1BOWXlkWm93R0Z1YjZqTGJzQ01wOWRybWt2OFd6V1NpV3VDWFhVckNpeDhvdHNJYjRVWWdrPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MjU2NjMxCWZpbGU6YmFja3NlYXQtbGFwdG9wLTAuMS4xLWxpbnV4LXg4Nl82NC50YXIuZ3oJdmVyc2lvbjowLjEuMQpFeGYxTzVPNiszZDNZOXcyQzI0OWlDWlRaQjg1N1oxd0dDK1hUVmk1emEwQ2FpWmhOck1IVmt1S3g2SGpJOEsySGJYK2lRVjNDRU1DbitraGdtUFdCUT09Cg==",
+      "sha256": "d98bfb8f8e84a0c841e9ae8ff0d80547d383a1b537f8788e7d278eac6d59b604"
     },
     "android-aarch64": {
-      "url": "https://github.com/PABLO-EXT0/Backseat/releases/download/backseat-v0.1.0/Backseat-0.1.0-android-arm64.apk",
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSWk5VN3JQYUR2QSthaUliTC9SZUhJNXBSV0ZBUVppdXNrTk9yV0xtVTM3eWtXSnJjSWFUY3V3OVkyc0lqRlNWR0t0RWJCTnZaZktLdzlYSFZUaDBWb0xmSWlIRzZmQndVPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MjU0NTQ1CWZpbGU6QmFja3NlYXQtMC4xLjAtYW5kcm9pZC1hcm02NC5hcGsJdmVyc2lvbjowLjEuMApNei9QSk5rNmhCV0hIdTJBVDFFdGd4WVVCY3M1YytDVEpRa0xpZHVVUVFtei9uZXJwV3NvN2VrbmhHYk04OTU0bi91azRVMjArVG5udjdLbmR3WXpBZz09Cg==",
-      "sha256": "1e9ea9f60f8a5de9c1dfd201c71eca242937288b9a7f0a8b65d8a1208e3020da"
+      "url": "https://github.com/PABLO-EXT0/Backseat/releases/download/backseat-v0.1.1/Backseat-0.1.1-android-arm64.apk",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSWk5VN3JQYUR2QTdhNC9SWWtLRGphRHBuVTdJa0tLWTlsN0owanYxbGMwN0lrc0ErQUw3dDJjUE9IM2dEMkxYSVN1ajBvYzUzWHhvVnhqTGk1S1NIN1dqUmQ1bzhmaUFjPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MjU2NjMxCWZpbGU6QmFja3NlYXQtMC4xLjEtYW5kcm9pZC1hcm02NC5hcGsJdmVyc2lvbjowLjEuMQpBZFdkQnFKU1NUWk5aQTh2QUcvMk5IbnhMSGVldDRTMWh1K2QzZnZwYmNuQkJCaWh1MWN0ZkdyeTkvb2k2VS9kTmNSa05aK0FzZ2xWUGFCK05XZWZBQT09Cg==",
+      "sha256": "831eaa2edb9aac30355a32bfbac97c29bf083edd49a23afda98eab56e328b7cc"
     }
   }
 }
