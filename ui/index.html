@@ -9,7 +9,7 @@
 <script src="app.js" defer></script>
 </head>
 <body>
-<main>
+<main id="home" class="view">
   <header>
     <svg id="scene" viewBox="0 0 320 130" aria-hidden="true">
       <g class="stars"><circle cx="24" cy="22" r="1.6"/><circle cx="72" cy="48" r="1.1"/><circle cx="118" cy="14" r="1.4"/><circle cx="196" cy="30" r="1"/><circle cx="244" cy="12" r="1.7"/><circle cx="292" cy="44" r="1.2"/><circle cx="158" cy="56" r="1"/><circle cx="44" cy="78" r="1"/></g>
@@ -57,12 +57,57 @@
     <p id="none">No phone is paired yet.</p>
   </section>
 
+  <button type="button" id="openAway" class="card nav">
+    <span><b>Use it away from home</b><small id="awayLine">Off. Your phone works on your home Wi-Fi.</small></span>
+    <i aria-hidden="true">›</i>
+  </button>
+
   <label class="card switch">
     <span><b>Run in the background</b><small>Starts when you log in, so your phone can reach this laptop with this window closed.</small></span>
     <input type="checkbox" id="background">
   </label>
 
   <footer><span id="version"></span><button type="button" id="check">Check for updates</button></footer>
+</main>
+
+<main id="away" class="view" hidden>
+  <div class="top">
+    <button type="button" id="back" aria-label="Back">‹</button>
+    <h2>Away from home</h2>
+  </div>
+
+  <section id="isOn" class="card on" hidden>
+    <div class="beam" aria-hidden="true"><i></i><i></i><i></i></div>
+    <p><b id="onLine">Your phone can reach this laptop from anywhere.</b></p>
+    <p class="quiet">Through <span id="onHost"></span>. Your phone learns it the next time it connects at home, or when you pair it.</p>
+    <p id="note" class="note" hidden></p>
+    <button type="button" id="change">Set up again</button>
+    <button type="button" id="ask">Remove it</button>
+  </section>
+
+  <p id="intro" class="quiet">Give Backseat a server of your own and it does the rest. It puts a small relay there, which only passes along what your laptop and phone have already encrypted.</p>
+
+  <form id="server" class="card" autocomplete="off" novalidate>
+    <div class="pair">
+      <label>Server address<input id="host" spellcheck="false" autocapitalize="off" placeholder="server.example.com" required></label>
+      <label class="small">SSH port<input id="port" type="number" min="1" max="65535" value="22" required></label>
+    </div>
+    <label>User name<input id="user" spellcheck="false" autocapitalize="off" placeholder="root" required></label>
+    <label>Password<input id="password" type="password" placeholder="Empty: use your SSH key"></label>
+    <p class="quiet">Used once. Backseat does not keep it.</p>
+    <button type="submit" id="go" class="main big">Set it up</button>
+    <div class="others" id="others">
+      <button type="button" id="forget" hidden>Only forget it on this laptop</button>
+      <button type="button" id="keep" hidden>Cancel</button>
+    </div>
+  </form>
+
+  <ol id="steps" class="card" aria-live="polite" hidden></ol>
+
+  <div id="wrong" class="card problem" role="alert" hidden>
+    <p id="why"></p>
+    <button type="button" id="newIdentity" hidden>I reinstalled it: forget the old identity</button>
+  </div>
 </main>
 </body>
 </html>

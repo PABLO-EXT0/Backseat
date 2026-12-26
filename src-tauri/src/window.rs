@@ -3,10 +3,10 @@
 
 use phone_remote_host::local::{Code, State};
 use serde::Serialize;
-use tauri::Manager;
+use tauri::{Emitter, Manager};
 
 use crate::setup::{self, Places};
-use crate::{VERSION, reply, update};
+use crate::{VERSION, away, reply, update};
 
 #[derive(Serialize)]
 struct Overview {
@@ -99,6 +99,59 @@ async fn install_sound() -> Result<(), String> {
     work(setup::install_sound_tools).await
 }
 
+/// What went wrong with the server, and whether it was its identity.
+#[derive(Serialize)]
+struct Wrong {
+    message: String,
+    changed: bool,
+}
+
+impl From<anyhow::Error> for Wrong {
+    fn from(error: anyhow::Error) -> Self {
+        Self {
+            changed: error.is::<away::Changed>(),
+            // The outermost words are the plain ones.
+            message: error.to_string(),
+        }
+    }
+}
+
+/// Tells the window which step is running.
+fn steps(app: tauri::AppHandle) -> impl Fn(&str) + Send + Sync {
+    move |step| {
+        let _ = app.emit("away-step", step);
+    }
+}
+
+#[tauri::command]
+async fn away_status() -> Result<away::Status, Wrong> {
+    Ok(away::status(&away::Here::new()?.data)?)
+}
+
+#[tauri::command]
+async fn away_set_up(
+    app: tauri::AppHandle,
+    server: away::Server,
+) -> Result<Option<&'static str>, Wrong> {
+    Ok(away::set_up(&away::Here::new()?, &server, &steps(app)).await?)
+}
+
+#[tauri::command]
+async fn away_remove(app: tauri::AppHandle, server: away::Server) -> Result<(), Wrong> {
+    Ok(away::remove(&away::Here::new()?, &server, &steps(app)).await?)
+}
+
+#[tauri::command]
+async fn away_forget() -> Result<(), Wrong> {
+    Ok(away::forget(&away::Here::new()?).await?)
+}
+
+#[tauri::command]
+async fn away_forget_identity(host: String, port: u16) -> Result<(), Wrong> {
+    let host = host.trim().trim_start_matches('[').trim_end_matches(']');
+    Ok(away::forget_identity(&away::Here::new()?.data, host, port)?)
+}
+
 /// Percent-encodes everything that is not plainly safe in an address.
 fn encoded(text: &str) -> String {
     text.bytes()
@@ -130,6 +183,11 @@ pub fn run() {
             remove,
             allow_firewall,
             install_sound,
+            away_status,
+            away_set_up,
+            away_remove,
+            away_forget,
+            away_forget_identity,
             update::update_check,
             update::update_install,
         ])

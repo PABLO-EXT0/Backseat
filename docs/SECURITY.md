@@ -8,7 +8,8 @@ that wrote the code. **An independent review is still needed before any release.
   certificate from the QR code; the laptop admits only paired certificates.
 - 128-bit pairing code, 2 minutes, single use.
 - Before pairing is checked: 4 KiB and 10 s at most; 2 connections per address
-  and 32 in all, the oldest making way for the newest.
+  and 32 in all, the oldest making way for the newest. Through the relay it is 8
+  per address, counted apart, since a phone's connections all come at once.
 - The person at the laptop can pair, list, see who is connected and remove a
   phone through a socket only their user can open. Removing closes its
   connections. Notifications (where `notify-send` works) show pairing,
@@ -25,7 +26,8 @@ that wrote the code. **An independent review is still needed before any release.
 ## The laptop window
 - It loads only its own files, under a strict content policy, and has only its
   own commands: pairing code, phone list and removal, background on or off,
-  updates, and the two below. Phone names are shown as plain text.
+  updates, the two below, and "Use it away from home". Phone names are shown
+  as plain text.
 - Two things ask for the password (`pkexec`), only when pressed: opening the
   firewall (ufw or firewalld, port 47810, home network addresses only) and
   installing missing sound tools. Both run fixed text.
@@ -67,6 +69,31 @@ pairing is still needed.
   Run it as a user of its own, never root.
 - Turning the relay off or changing it on the laptop ends the connections that
   came through it.
+
+## Setting up the relay over SSH
+"Use it away from home" logs in to the owner's server and runs
+`src-tauri/src/away/install.sh` (or `remove.sh`) as root.
+
+- The password is used for the SSH login and written to `sudo`'s standard input.
+  It is never stored, logged or put on a command line. The same goes for the
+  relay key, which is sent over standard input into a folder only that login can
+  read.
+- The server's host key is remembered in `relay_known_hosts` (owner only) the
+  first time and a different one is refused. The first time is taken on trust.
+- On the server the relay runs as its own `backseat-relay` user in a sandboxed
+  systemd unit. The key file is readable by that user only (and root).
+- One port is opened in ufw or firewalld if one is on (47811, or the next free
+  one up to 47820), and closed again on removal. A hosting provider's firewall
+  is not touched.
+- The relay programs ship inside the AppImage. Updating the app does not update
+  the server: "Set up again" does.
+- Not tried: the aarch64 relay on a real machine, firewalld, and servers other
+  than Ubuntu 24.04.
+
+To try the whole thing against a throwaway server:
+`scripts/build-relay.sh /tmp/relay`, then
+`BACKSEAT_RELAY_DIR=/tmp/relay BACKSEAT_E2E=host,22,user,password,keys-folder
+cargo test -p backseat -- --ignored`.
 
 ## Rules for the app
 - Ask for the fingerprint after 5 minutes away. While locked, close the whole

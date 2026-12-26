@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds the laptop app: one AppImage with ffmpeg inside.
+# Builds the laptop app: one AppImage with ffmpeg and the server relay inside.
 # Needs `npm ci --prefix .github/release` (the Tauri CLI) to have run.
 # Usage: scripts/build-appimage.sh <version> <output file>
 set -euo pipefail
@@ -23,6 +23,9 @@ APP="$WORK/squashfs-root"
 
 # linuxdeploy rewrites every program in usr/bin. FFmpeg needs none of that.
 cp src-tauri/binaries/backseat-ffmpeg-x86_64-unknown-linux-gnu "$APP/usr/bin/backseat-ffmpeg"
+# What "Use it away from home" puts on a server. Added after linuxdeploy, which
+# must not touch these.
+scripts/build-relay.sh "$APP/usr/lib/backseat-relay"
 patchelf --remove-rpath "$APP/usr/bin/backseat"
 # The sound server's library has to be the system's own, to match the server.
 rm -f "$APP"/usr/lib/libpipewire-0.3.so*

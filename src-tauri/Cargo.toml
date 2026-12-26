@@ -10,12 +10,13 @@ tauri-build = { version = "2", features = [] }
 [dependencies]
 anyhow = "1.0.105"
 phone-remote-host = { path = "../laptop" }
+russh = { version = "0.67", default-features = false, features = ["ring", "flate2", "key-ecdsa", "key-rsa", "kex-ecdh", "kex-dh", "kex-mlkem", "cipher-aes-ctr", "cipher-aes-gcm", "key-encryption", "hash-sha1"] }
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.157"
 tauri = { version = "2", features = [] }
 tauri-plugin-single-instance = "2"
 tauri-plugin-updater = "2.14.1"
-tokio = { version = "1.55.0", features = ["rt"] }
+tokio = { version = "1.55.0", features = ["io-util", "net", "rt", "time"] }
 
 [dev-dependencies]
 tempfile = "3"

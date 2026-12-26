@@ -10,11 +10,16 @@ use crate::proto::Role;
 
 /// Unproven connections kept from one address, and in all.
 const PER_ADDRESS: usize = 2;
+/// The same through the relay, where only holders of its key arrive. A phone
+/// opens a connection for each of its four roles at once, and over a slow link
+/// they are all still unproven together.
+const PER_RELAYED: usize = 8;
 const IN_ALL: usize = 32;
 
 struct Waiting {
     id: u64,
     from: Option<IpAddr>,
+    relayed: bool,
     out: Arc<Notify>,
 }
 
@@ -36,10 +41,11 @@ pub struct Stranger {
 }
 
 impl Strangers {
-    pub fn enter(&self, from: Option<IpAddr>) -> Stranger {
+    pub fn enter(&self, from: Option<IpAddr>, relayed: bool) -> Stranger {
         let mut queue = self.0.lock().unwrap();
-        let same = |w: &Waiting| from.is_some() && w.from == from;
-        let crowded = if queue.waiting.iter().filter(|w| same(w)).count() >= PER_ADDRESS {
+        let same = |w: &Waiting| from.is_some() && w.from == from && w.relayed == relayed;
+        let most = if relayed { PER_RELAYED } else { PER_ADDRESS };
+        let crowded = if queue.waiting.iter().filter(|w| same(w)).count() >= most {
             queue.waiting.iter().position(same)
         } else {
             (queue.waiting.len() >= IN_ALL).then_some(0)
@@ -52,6 +58,7 @@ impl Strangers {
         queue.waiting.push_back(Waiting {
             id,
             from,
+            relayed,
             out: out.clone(),
         });
         Stranger {
@@ -72,6 +79,40 @@ impl Drop for Stranger {
     fn drop(&mut self) {
         let mut queue = self.all.0.lock().unwrap();
         queue.waiting.retain(|w| w.id != self.id);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::task::{Context, Waker};
+
+    use super::*;
+
+    fn pushed_out(stranger: &Stranger) -> bool {
+        let mut waiting = std::pin::pin!(stranger.pushed_out());
+        let mut context = Context::from_waker(Waker::noop());
+        waiting.as_mut().poll(&mut context).is_ready()
+    }
+
+    #[test]
+    fn a_relayed_phone_can_open_all_its_connections_at_once() {
+        let strangers = Strangers::default();
+        let phone = Some(IpAddr::from([127, 0, 0, 1]));
+        // Four roles, and the four they replace after a dropped link.
+        let relayed: Vec<_> = (0..PER_RELAYED)
+            .map(|_| strangers.enter(phone, true))
+            .collect();
+        assert!(!relayed.iter().any(pushed_out));
+        // The same address on the home network is still held to two, and
+        // counted apart.
+        let direct: Vec<_> = (0..3).map(|_| strangers.enter(phone, false)).collect();
+        assert!(!relayed.iter().any(pushed_out));
+        assert!(pushed_out(&direct[0]));
+        assert!(!pushed_out(&direct[1]) && !pushed_out(&direct[2]));
+        // Still bounded: one more takes the oldest's place.
+        let _one_more = strangers.enter(phone, true);
+        assert!(pushed_out(&relayed[0]));
+        assert!(!pushed_out(&relayed[1]));
     }
 }
 

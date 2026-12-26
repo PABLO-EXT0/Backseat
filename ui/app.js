@@ -55,6 +55,7 @@ function phones(list, connected) {
 function hideCode() {
   until = 0; paired = null;
   $('code').hidden = true; $('pair').hidden = false;
+  $('home').classList.remove('coding');
   $('qr').removeAttribute('src'); $('link').textContent = '';
 }
 
@@ -96,6 +97,7 @@ $('pair').addEventListener('click', () => act($('pair'), async () => {
   lasts = code.seconds; until = Date.now() + lasts * 1000;
   $('qr').src = code.picture; $('link').textContent = code.link;
   $('code').hidden = false; $('pair').hidden = true;
+  $('home').classList.add('coding');
   countdown();
 }));
 $('cancel').addEventListener('click', () => act($('cancel'), async () => { await invoke('stop_pairing'); hideCode(); }));
@@ -114,7 +116,123 @@ async function check(asked) {
 }
 $('check').addEventListener('click', () => act($('check'), () => check(true)));
 
+// ---- Use it away from home ----
+
+let awayHost = null, sshPort = null, removing = false, editing = false;
+const STEPS = {
+  setup: [['connect', 'Signing in'], ['check', 'Looking at the server'], ['copy', 'Copying the relay'], ['install', 'Starting it'], ['verify', 'Trying it from here']],
+  remove: [['connect', 'Signing in'], ['check', 'Looking at the server'], ['remove', 'Taking the relay away']],
+};
+
+// Nothing scrolls: a view taller than the window is drawn a bit smaller.
+function fit() {
+  const view = document.querySelector('.view:not([hidden])');
+  view.style.zoom = 1;
+  const tall = view.scrollHeight;
+  if (tall > innerHeight) view.style.zoom = innerHeight / tall;
+}
+addEventListener('resize', fit);
+new MutationObserver(fit).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['hidden'] });
+
+function show(id) {
+  for (const view of document.querySelectorAll('.view')) view.hidden = view.id !== id;
+  const view = $(id);
+  view.animate([{ opacity: 0, translate: id === 'away' ? '70px 0' : '-70px 0' }, { opacity: 1, translate: '0 0' }], { duration: 420, easing: 'cubic-bezier(.2,.9,.25,1.15)' });
+  fit();
+}
+
+function drawAway() {
+  const form = !awayHost || editing || removing;
+  $('isOn').hidden = form;
+  $('server').hidden = !form;
+  $('intro').hidden = !!awayHost;
+  $('go').textContent = removing ? 'Remove from the server' : 'Set it up';
+  $('forget').hidden = !removing;
+  $('keep').hidden = !(removing || editing);
+  $('awayLine').textContent = awayHost ? `On, through ${awayHost}` : 'Off. Your phone works on your home Wi-Fi.';
+  fit();
+}
+
+async function loadAway() {
+  try {
+    const status = await invoke('away_status');
+    awayHost = status.host; sshPort = status.ssh_port;
+  } catch (e) { wrong(e); }
+  if (awayHost) { $('onHost').textContent = awayHost; if (!$('host').value) $('host').value = awayHost; }
+  if (sshPort) $('port').value = sshPort;
+  drawAway();
+}
+
+function wrong(error) {
+  $('why').textContent = error ? error.message ?? String(error) : '';
+  $('wrong').hidden = !error;
+  $('newIdentity').hidden = !error?.changed;
+}
+
+function step(name) {
+  let now = false;
+  for (const item of [...$('steps').children].reverse()) {
+    if (item.dataset.step === name) { item.className = 'now'; now = true; }
+    else item.className = now ? 'done' : '';
+  }
+}
+
+// The form gives way to the steps while the server is being worked on.
+async function working(kind, work) {
+  if (busy) return false;
+  busy = true; wrong(null);
+  $('steps').replaceChildren(...STEPS[kind].map(([name, text]) => {
+    const item = document.createElement('li');
+    item.dataset.step = name;
+    item.textContent = text;
+    return item;
+  }));
+  $('server').hidden = true; $('intro').hidden = true; $('isOn').hidden = true;
+  $('steps').hidden = false; $('back').disabled = true;
+  let done = false;
+  try { await work(); done = true; } catch (e) { wrong(e); }
+  $('steps').hidden = true; $('back').disabled = false;
+  busy = false;
+  return done;
+}
+
+const typed = () => ({ host: $('host').value.trim(), port: Number($('port').value) || 0, user: $('user').value.trim(), password: $('password').value });
+
+$('server').addEventListener('submit', async event => {
+  event.preventDefault();
+  const server = typed(), taking = removing;
+  let note = null;
+  const done = await working(taking ? 'remove' : 'setup', async () => {
+    if (taking) await invoke('away_remove', { server });
+    else note = await invoke('away_set_up', { server });
+  });
+  if (done) {
+    $('password').value = '';
+    removing = editing = false;
+    $('note').textContent = note || ''; $('note').hidden = !note;
+    $('onLine').textContent = note ? 'The relay is set up.' : 'Your phone can reach this laptop from anywhere.';
+    if (taking) $('host').value = '';
+  }
+  await loadAway();
+});
+$('openAway').addEventListener('click', async () => { removing = editing = false; wrong(null); show('away'); await loadAway(); });
+$('back').addEventListener('click', () => { $('password').value = ''; show('home'); });
+$('change').addEventListener('click', () => { editing = true; wrong(null); drawAway(); });
+$('ask').addEventListener('click', () => { removing = true; wrong(null); drawAway(); });
+$('keep').addEventListener('click', () => { removing = editing = false; $('password').value = ''; wrong(null); drawAway(); });
+$('forget').addEventListener('click', () => act($('forget'), async () => {
+  await invoke('away_forget');
+  removing = false; $('host').value = ''; $('password').value = ''; wrong(null);
+  await loadAway();
+}));
+$('newIdentity').addEventListener('click', () => act($('newIdentity'), async () => {
+  await invoke('away_forget_identity', { host: typed().host, port: typed().port });
+  wrong(null);
+}));
+window.__TAURI__.event.listen('away-step', event => step(event.payload));
+
 (async () => {
+  loadAway();
   try { await invoke('set_up'); } catch (e) { problem(String(e)); }
   await refresh();
   check(false);

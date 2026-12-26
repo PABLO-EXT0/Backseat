@@ -230,10 +230,49 @@ async fn dial(config: &Config) -> Result<(TcpStream, String)> {
                 && nonce.len() == 32
                 && nonce.bytes().all(|b| b.is_ascii_hexdigit())
         })
-        .context("that is not a Backseat relay")?
+        .context(NotRelay)?
         .1
         .to_string();
     Ok((stream, nonce))
+}
+
+/// Why [`check`] found no working relay.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Unfit {
+    /// Nothing could be reached there.
+    Unreachable,
+    /// Something answered that is not a relay with this key.
+    Stranger,
+}
+
+/// Does the laptop's handshake with the relay once, to see that it can be
+/// reached and holds the same key. A running service connects again by itself.
+pub async fn check(config: &Config) -> Result<(), Unfit> {
+    let key = config.host_key().map_err(|_| Unfit::Stranger)?;
+    let (mut relay, nonce) = dial(config).await.map_err(|e| {
+        if e.downcast_ref::<NotRelay>().is_some() {
+            Unfit::Stranger
+        } else {
+            Unfit::Unreachable
+        }
+    })?;
+    let proof = hex(&mac(&key, &["laptop", &nonce]));
+    say(&mut relay, &format!("laptop {proof}"))
+        .await
+        .map_err(|_| Unfit::Stranger)?;
+    match hear(&mut relay, WITHIN).await {
+        Ok(answer) if answer == "ok" => Ok(()),
+        _ => Err(Unfit::Stranger),
+    }
+}
+
+#[derive(Debug)]
+struct NotRelay;
+
+impl std::fmt::Display for NotRelay {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("that is not a Backseat relay")
+    }
 }
 
 /// The connection on which the relay says that a phone is calling.

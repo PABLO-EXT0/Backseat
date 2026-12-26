@@ -136,7 +136,7 @@ impl Server {
     where
         S: AsyncRead + AsyncWrite + Unpin + Send + 'static,
     {
-        let stranger = self.strangers.enter(from);
+        let stranger = self.strangers.enter(from, self.away.is_some());
         // Subscribed before the phone is checked, so a removal cannot slip between.
         let mut removals = self.identity.removals();
         let mut closing = self.closing.subscribe();
