@@ -9,14 +9,16 @@ use anyhow::{Context, Result, bail};
 use tokio::sync::broadcast;
 
 use crate::clipboard::Clipboard;
-use crate::desktop::{Desktop, Input, Mic, Rect, Screen};
+use crate::desktop::{Desktop, Input, Mic, Rect, Screen, Speaker};
 use crate::log::log;
 use crate::proto::{Action, MOD_SUPER};
-use crate::{capture, host, mic, wayland, windows};
+use crate::{capture, host, mic, speaker, wayland, windows};
 
 pub struct Linux {
     /// Where the old default microphone is noted.
     saved_mic: PathBuf,
+    /// The same for the default output.
+    saved_speaker: PathBuf,
     clipboard: Clipboard,
     mic_on: Arc<AtomicBool>,
 }
@@ -42,8 +44,11 @@ impl Linux {
     pub fn new(data: &Path) -> Result<Self> {
         let saved_mic = data.join("default-mic");
         mic::recover(&saved_mic);
+        let saved_speaker = data.join("default-speaker");
+        speaker::recover(&saved_speaker);
         Ok(Self {
             saved_mic,
+            saved_speaker,
             clipboard: Clipboard::start()?,
             mic_on: Arc::default(),
         })
@@ -110,6 +115,14 @@ impl Desktop for Linux {
 
     fn screen(&self) -> Result<Screen> {
         capture::start()
+    }
+
+    fn speaker(&self) -> Result<Speaker> {
+        let (device, sound) = speaker::VirtualSpeaker::new(&self.saved_speaker)?;
+        Ok(Speaker {
+            sound,
+            device: Box::new(device),
+        })
     }
 
     fn set_clipboard(&self, text: String) -> Result<()> {

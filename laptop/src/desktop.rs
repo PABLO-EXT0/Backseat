@@ -22,6 +22,13 @@ pub trait Mic: Send {
     fn push(&mut self, samples: &[u8]);
 }
 
+/// What the laptop plays: signed 16-bit little-endian, stereo, 48 kHz. Dropping
+/// it gives the sound back to the laptop.
+pub struct Speaker {
+    pub sound: mpsc::Receiver<Vec<u8>>,
+    pub device: Box<dyn Send>,
+}
+
 pub struct Frame {
     pub key: bool,
     pub data: Vec<u8>,
@@ -52,6 +59,8 @@ pub trait Desktop: Send + Sync + 'static {
     /// The microphone exists until the returned value is dropped.
     fn mic(&self) -> Result<Box<dyn Mic>>;
     fn screen(&self) -> Result<Screen>;
+    /// The laptop's sound goes to the phone while this exists.
+    fn speaker(&self) -> Result<Speaker>;
     fn set_clipboard(&self, text: String) -> Result<()>;
     /// Text copied on the laptop.
     fn clipboard(&self) -> broadcast::Receiver<String>;

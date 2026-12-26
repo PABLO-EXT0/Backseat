@@ -52,7 +52,7 @@ class MicService : Service() {
     private fun record() {
         val smallest = AudioRecord.getMinBufferSize(48_000, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
         val recorder = AudioRecord(
-            MediaRecorder.AudioSource.VOICE_RECOGNITION, 48_000, AudioFormat.CHANNEL_IN_MONO,
+            MediaRecorder.AudioSource.VOICE_COMMUNICATION, 48_000, AudioFormat.CHANNEL_IN_MONO,
             AudioFormat.ENCODING_PCM_16BIT, maxOf(smallest, 9600),
         )
         if (recorder.state != AudioRecord.STATE_INITIALIZED) {

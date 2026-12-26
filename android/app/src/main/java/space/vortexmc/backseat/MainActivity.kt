@@ -296,6 +296,9 @@ class MainActivity : Activity(), Remote.Screen {
         fun mic(on: Boolean) = main { this@MainActivity.mic(on) }
 
         @JavascriptInterface
+        fun sound(on: Boolean) = main { Remote.speaker(this@MainActivity, on) }
+
+        @JavascriptInterface
         fun full(on: Boolean) = main { this@MainActivity.full(on) }
 
         @JavascriptInterface

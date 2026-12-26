@@ -20,7 +20,7 @@ const val KIND_AUDIO = 2
 const val KIND_VIDEO = 3
 private const val MAX_FRAME = 8 * 1024 * 1024
 
-enum class Role { CONTROL, MIC, SCREEN }
+enum class Role { CONTROL, MIC, SCREEN, SOUND }
 
 /** The laptop said no: `not_paired` or `version`. */
 class Refused(val reason: String) : IOException("refused: $reason")

@@ -9,7 +9,8 @@ pub const VERSION: u32 = 1;
 
 /// A JSON [`Msg`].
 pub const KIND_JSON: u8 = 1;
-/// Microphone sound: signed 16-bit little-endian, mono, 48 kHz.
+/// Sound, signed 16-bit little-endian at 48 kHz: mono from the phone's
+/// microphone, stereo from the laptop.
 pub const KIND_AUDIO: u8 = 2;
 /// One H.264 access unit (Annex B), after a byte that is 1 for a key frame.
 pub const KIND_VIDEO: u8 = 3;
@@ -29,6 +30,8 @@ pub enum Role {
     Mic,
     /// The laptop's screen.
     Screen,
+    /// The laptop's sound, played on the phone.
+    Sound,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

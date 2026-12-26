@@ -109,5 +109,6 @@ const FX = (() => {
     marks = marks.filter(m => (m.t += dt) < .42);
     for (const m of marks) { const k = m.t / .42; c.globalAlpha = 1 - k; c.beginPath(); c.arc(m.x, m.y, 7 + ease3(k) * m.r, 0, TAU); c.lineWidth = 6; c.strokeStyle = '#0008'; c.stroke(); c.lineWidth = 3; c.strokeStyle = m.col; c.stroke(); c.globalAlpha = 1; }
   }
-  return { mount, link, sync, page, keyboard, tip, mic, mod, notch, flip, lockLaptop, tap, press, unpress, frame, get shade() { return shade; }, get landed() { return landed > 0; } };
+  function sound(on) { const b = $('.dock [data-k=sound]', root); if (on) sparks(...middle(b), 12, 48, '#f3cf63'); move(b, [{ scale: on ? 1.250 : .85 }, { scale: 1 }], 600); }
+  return { mount, link, sync, page, keyboard, tip, mic, sound, mod, notch, flip, lockLaptop, tap, press, unpress, frame, get shade() { return shade; }, get landed() { return landed > 0; } };
 })();

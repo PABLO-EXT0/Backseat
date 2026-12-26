@@ -4,7 +4,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use anyhow::Result;
-use phone_remote_host::desktop::{Desktop, Input, Mic, Rect, Screen};
+use phone_remote_host::desktop::{Desktop, Input, Mic, Rect, Screen, Speaker};
 use phone_remote_host::identity::Identity;
 use phone_remote_host::proto::{self, Action, Button, Msg, Role};
 use phone_remote_host::server::Server;
@@ -76,6 +76,15 @@ impl Drop for FakeMic {
     }
 }
 
+/// Keeps its sender, so the sound does not end by itself.
+struct FakeSpeaker(Log, #[allow(dead_code)] tokio::sync::mpsc::Sender<Vec<u8>>);
+
+impl Drop for FakeSpeaker {
+    fn drop(&mut self) {
+        note(&self.0, "speaker off");
+    }
+}
+
 impl Desktop for Fake {
     fn notice(&self, text: &str) {
         note(&self.log, format!("notice: {text}"));
@@ -92,6 +101,15 @@ impl Desktop for Fake {
     }
     fn screen(&self) -> Result<Screen> {
         anyhow::bail!("none")
+    }
+    fn speaker(&self) -> Result<Speaker> {
+        note(&self.log, "speaker on");
+        let (send, sound) = tokio::sync::mpsc::channel(4);
+        send.try_send(vec![7; 1920])?;
+        Ok(Speaker {
+            sound,
+            device: Box::new(FakeSpeaker(self.log.clone(), send)),
+        })
     }
     fn set_clipboard(&self, text: String) -> Result<()> {
         note(&self.log, format!("clipboard {text}"));
@@ -355,6 +373,25 @@ async fn the_mic_is_on_only_while_connected() {
     wait_for(&laptop.log, "sound 960").await;
     drop(phone);
     wait_for(&laptop.log, "mic off").await;
+}
+
+#[tokio::test]
+async fn the_sound_goes_to_the_phone_only_while_connected() {
+    let laptop = laptop("sound");
+    let code = laptop.identity.open_pairing().unwrap();
+    let (mut phone, _) = PhoneKey::new()
+        .hello(&laptop, Role::Sound, Some(&code))
+        .await;
+    let (kind, body) = proto::read_frame(&mut phone, proto::MAX_FROM_LAPTOP)
+        .await
+        .unwrap();
+    assert_eq!((kind, body), (proto::KIND_AUDIO, vec![7; 1920]));
+    proto::write_msg(&mut phone, &Msg::Ping { id: 3 })
+        .await
+        .unwrap();
+    assert_eq!(read(&mut phone).await, Some(Msg::Pong { id: 3 }));
+    drop(phone);
+    wait_for(&laptop.log, "speaker off").await;
 }
 
 #[tokio::test]

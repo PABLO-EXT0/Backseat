@@ -11,7 +11,7 @@ works once, and 5 wrong guesses cancel it.
 
 ## Frames
 `kind (1 byte) | length (4 bytes, big-endian) | body`
-1 = JSON message, 2 = mic sound (s16le mono 48 kHz), 3 = video (1 byte key flag, then one H.264 Annex B access unit).
+1 = JSON message, 2 = sound (s16le 48 kHz; mono from the phone, stereo from the laptop), 3 = video (1 byte key flag, then one H.264 Annex B access unit).
 
 ## Connections
 Each starts with `{"t":"hello","version":1,"role":R,"name":...,"pair":...}` and gets `welcome` or `refused` (`version`, `not_paired`).
@@ -20,6 +20,7 @@ Each starts with `{"t":"hello","version":1,"role":R,"name":...,"pair":...}` and 
 |---|---|---|
 | `control` | input, clipboard, actions | a `ping` at least every 15 s, every 5 s while something is held |
 | `screen` | laptop sends `screen {width,height}`, then video, and a `pong` for each ping | a `ping` at least every 15 s |
+| `sound` | laptop sends what it plays; a `pong` for each ping; the laptop's output is the phone while connected; a newer sound connection replaces it | a `ping` at least every 15 s |
 | `mic` | phone sends sound; the mic exists while connected; a newer mic connection replaces it | sound at least every 5 s |
 
 ## Control messages

@@ -124,6 +124,33 @@ class LinkTest {
             println("recorded ${heard.size} bytes, loudest sample $loudest")
             assertTrue(loudest > 6000, "the phone was not heard")
         }
+        open(Role.SOUND).use { speaker ->
+            // A tone played on the laptop's default output must arrive here.
+            Thread.sleep(500)
+            println("default sink while on: " + sh("pw-metadata 0 default.audio.sink"))
+            val player = ProcessBuilder("sh", "-c", "python3 -c 'import math,struct,sys; sys.stdout.buffer.write(b\"\".join(struct.pack(\"<h\",int(12000*math.sin(2*math.pi*440*i/48000)))*2 for i in range(96000)))' | pacat --raw --rate=48000 --channels=2 --format=s16le")
+                .inheritIO().start()
+            var loudest = 0
+            var bytes = 0
+            var id = 100L
+            val end = System.nanoTime() + 3_000_000_000L
+            speaker.receiveTimeoutMillis = 3000
+            speaker.ping(++id)
+            while (System.nanoTime() < end) {
+                val frame = speaker.receive()
+                if (frame.kind != KIND_AUDIO) { speaker.ping(++id); continue }
+                bytes += frame.body.size
+                for (i in 0 until frame.body.size / 2) {
+                    loudest = maxOf(loudest, Math.abs(((frame.body[i * 2 + 1].toInt() shl 8) or (frame.body[i * 2].toInt() and 255))))
+                }
+            }
+            player.waitFor()
+            println("laptop sound: $bytes bytes, loudest sample $loudest")
+            assertTrue(loudest > 6000, "the laptop was not heard")
+        }
+        Thread.sleep(500)
+        println("default sink after: " + sh("pw-metadata 0 default.configured.audio.sink"))
+
         Thread.sleep(500)
         println("default source after: " + sh("pw-metadata 0 default.configured.audio.source"))
         control.close()

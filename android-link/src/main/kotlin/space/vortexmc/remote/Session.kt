@@ -25,6 +25,12 @@ interface Events {
     /** The picture stopped. Do not leave the last one looking live. */
     fun screenStopped() {}
     fun mic(on: Boolean) {}
+    /** Whether the laptop's sound is coming to the phone. */
+    fun sound(on: Boolean) {}
+    /** A piece of it: 16-bit little-endian, stereo, 48 kHz. */
+    fun heard(samples: ByteArray) {}
+    /** It ended without being asked to. */
+    fun soundFailed() {}
 }
 
 sealed interface State {
@@ -55,6 +61,7 @@ class Session(
     @Volatile private var control: Link? = null
     private var screen: Stream? = null
     private var mic: MicStream? = null
+    private var speaker: Stream? = null
     private val controlThread = thread(name = "remote-control") { runControl() }
 
     private fun open(role: Role): Link =
@@ -85,6 +92,7 @@ class Session(
             // Without control the person cannot see what is on: turn it all off.
             stopMic()
             stopScreen()
+            stopSound()
             events.state(State.Lost)
             try {
                 Thread.sleep(wait)
@@ -184,35 +192,67 @@ class Session(
         }
         screen = stream
         stream.run { link ->
-            // Pongs keep coming on a still screen, so silence means a dead link.
-            link.receiveTimeoutMillis = SILENT_LIMIT_MS
-            val pinger = thread(name = "remote-screen-ping") {
-                try {
-                    var id = 0L
-                    while (!stream.stopped) {
-                        link.ping(++id)
-                        Thread.sleep(PING_EVERY_MS)
-                    }
-                } catch (e: Exception) {
-                    link.close()
-                }
-            }
-            try {
-                while (!stream.stopped) {
-                    val frame = link.receive()
-                    if (frame.kind == KIND_VIDEO && frame.body.isNotEmpty()) {
-                        events.video(frame.body[0].toInt() == 1, frame.body, 1)
-                    } else if (frame.kind == KIND_JSON) {
-                        val message = frame.message()
-                        if (message.getString("t") == "screen") {
-                            events.screenSize(message.getInt("width"), message.getInt("height"))
-                        }
+            receiveLive(link, stream) { frame ->
+                if (frame.kind == KIND_VIDEO && frame.body.isNotEmpty()) {
+                    events.video(frame.body[0].toInt() == 1, frame.body, 1)
+                } else if (frame.kind == KIND_JSON) {
+                    val message = frame.message()
+                    if (message.getString("t") == "screen") {
+                        events.screenSize(message.getInt("width"), message.getInt("height"))
                     }
                 }
-            } finally {
-                pinger.interrupt()
             }
         }
+    }
+
+    /** Takes what the laptop sends on a connection where the phone only pings. */
+    private fun receiveLive(link: Link, stream: Stream, take: (Frame) -> Unit) {
+        // Pongs keep coming on a still screen or a quiet laptop, so silence means a dead link.
+        link.receiveTimeoutMillis = SILENT_LIMIT_MS
+        val pinger = thread(name = "remote-live-ping") {
+            try {
+                var id = 0L
+                while (!stream.stopped) {
+                    link.ping(++id)
+                    Thread.sleep(PING_EVERY_MS)
+                }
+            } catch (e: Exception) {
+                link.close()
+            }
+        }
+        try {
+            while (!stream.stopped) take(link.receive())
+        } finally {
+            pinger.interrupt()
+        }
+    }
+
+    /** The laptop's sound moves to the phone until [stopSound]. */
+    @Synchronized
+    fun startSound() {
+        speaker?.stop()
+        val stream = object : Stream(Role.SOUND) {
+            override fun ended() = synchronized(this@Session) {
+                if (speaker === this) {
+                    speaker = null
+                    events.soundFailed()
+                    events.sound(false)
+                }
+            }
+        }
+        speaker = stream
+        stream.run { link ->
+            synchronized(this) { if (speaker === stream) events.sound(true) }
+            receiveLive(link, stream) { if (it.kind == KIND_AUDIO) events.heard(it.body) }
+        }
+    }
+
+    @Synchronized
+    fun stopSound() {
+        val old = speaker ?: return
+        speaker = null
+        old.stop()
+        events.sound(false)
     }
 
     @Synchronized
@@ -267,6 +307,7 @@ class Session(
         closed = true
         stopScreen()
         stopMic()
+        stopSound()
         control?.close()
         controlThread.interrupt()
     }
