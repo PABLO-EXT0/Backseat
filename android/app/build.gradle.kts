@@ -8,7 +8,7 @@ android {
         minSdk = 33
         targetSdk = 36
         // A release passes -PreleaseVersion=x.y.z; the code grows with it.
-        val version = (project.findProperty("releaseVersion") as String?) ?: "0.1.2"
+        val version = (project.findProperty("releaseVersion") as String?) ?: "0.1.3"
         val (major, minor, patch) = version.split('.').map(String::toInt)
         versionCode = major * 10_000 + minor * 100 + patch
         versionName = version
