@@ -82,8 +82,10 @@ jobs:
           retention-days: 7
 
   # The real app in an emulator against the real laptop side in a Sway session.
+  # The emulator still dies on the runners, so this only runs when started by hand.
   end-to-end:
     name: Phone to laptop (emulator)
+    if: github.event_name == 'workflow_dispatch'
     needs: android
     runs-on: ubuntu-24.04
     timeout-minutes: 40

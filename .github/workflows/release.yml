@@ -40,7 +40,12 @@ jobs:
           VERSION=$(node .github/scripts/next-version.mjs "$FIRST" "$FEED" $REFS)
           echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
           echo "Version ${VERSION}" >> "$GITHUB_STEP_SUMMARY"
-          git log -n 10 --pretty=format:"- %s (%h)" > "$RUNNER_TEMP/release-notes.txt"
+          {
+            if [ "$VERSION" = "0.1.0" ]; then
+              printf '%s\n\n' "First release. The lock, the keyboard and the live connection have not been tried on a phone yet."
+            fi
+            git log -n 10 --pretty=format:"- %s (%h)"
+          } > "$RUNNER_TEMP/release-notes.txt"
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
