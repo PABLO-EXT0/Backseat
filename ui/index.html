@@ -88,6 +88,10 @@
   <p id="intro" class="quiet">Give Backseat a server of your own and it does the rest. It puts a small relay there, which only passes along what your laptop and phone have already encrypted.</p>
 
   <form id="server" class="card" autocomplete="off" novalidate>
+    <div id="known" hidden>
+      <p>From Underpass</p>
+      <div id="picks"></div>
+    </div>
     <div class="pair">
       <label>Server address<input id="host" spellcheck="false" autocapitalize="off" placeholder="server.example.com" required></label>
       <label class="small">SSH port<input id="port" type="number" min="1" max="65535" value="22" required></label>

@@ -141,6 +141,34 @@ function show(id) {
   fit();
 }
 
+// The servers Underpass knows. Picking one fills in its address; typing still works.
+let known = [];
+
+function markPicked() {
+  for (const pick of $('picks').children) pick.setAttribute('aria-pressed', pick.dataset.host === $('host').value.trim());
+}
+
+function drawKnown() {
+  $('picks').replaceChildren(...known.map(({ name, host }, at) => {
+    const pick = document.createElement('button');
+    pick.type = 'button';
+    pick.dataset.host = host;
+    pick.style.animationDelay = `${at * 70}ms`;
+    const title = document.createElement('b'), address = document.createElement('small');
+    title.textContent = name;
+    address.textContent = host;
+    pick.append(title, address);
+    pick.addEventListener('click', () => {
+      $('host').value = host;
+      markPicked();
+      ($('user').value ? $('password') : $('user')).focus();
+    });
+    return pick;
+  }));
+  markPicked();
+}
+$('host').addEventListener('input', markPicked);
+
 function drawAway() {
   const form = !awayHost || editing || removing;
   $('isOn').hidden = form;
@@ -149,6 +177,8 @@ function drawAway() {
   $('go').textContent = removing ? 'Remove from the server' : 'Set it up';
   $('forget').hidden = !removing;
   $('keep').hidden = !(removing || editing);
+  $('known').hidden = removing || !known.length;
+  markPicked();
   $('awayLine').textContent = awayHost ? `On, through ${awayHost}` : 'Off. Your phone works on your home Wi-Fi.';
   fit();
 }
@@ -160,6 +190,8 @@ async function loadAway() {
   } catch (e) { wrong(e); }
   if (awayHost) { $('onHost').textContent = awayHost; if (!$('host').value) $('host').value = awayHost; }
   if (sshPort) $('port').value = sshPort;
+  try { known = await invoke('away_servers') ?? []; } catch { known = []; }
+  drawKnown();
   drawAway();
 }
 
