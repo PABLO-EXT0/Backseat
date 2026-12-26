@@ -1,6 +1,7 @@
 package space.vortexmc.backseat
 
 import android.content.Context
+import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -35,23 +36,42 @@ object Remote {
     var window: Screen? = null
     var micOn = false
         private set
-    private var soundOn = false
+    /** Whether the speaker in use is this phone's and not the laptop's. */
+    @Volatile var speakerHere = false
+        private set
+    private var awake: WifiManager.WifiLock? = null
     @Volatile private var player: Player? = null
 
     private fun setMic(on: Boolean) {
         micOn = on
         player?.call = on
+        keepAwake()
     }
 
     private fun setSound(context: Context, on: Boolean) {
-        soundOn = on
+        speakerHere = on
         if (!on) {
             player?.stop()
             player = null
         } else if (player == null) {
             player = Player(context).also { it.call = micOn }
         }
+        keepAwake()
         window?.tell("state", JSONObject().put("sound", on))
+    }
+
+    /** Stops Wi-Fi dozing between packets while sound crosses it, which delays them in lumps. */
+    private fun keepAwake() {
+        val context = app ?: return
+        if (micOn || speakerHere) {
+            if (awake != null) return
+            awake = context.getSystemService(WifiManager::class.java)
+                .createWifiLock(WifiManager.WIFI_MODE_FULL_LOW_LATENCY, "backseat:sound")
+                .apply { acquire() }
+        } else {
+            awake?.release()
+            awake = null
+        }
     }
     /*
      * The lock lives here and not in the window: the link can outlive the window. Nothing
@@ -107,6 +127,7 @@ object Remote {
 
     fun connect(context: Context) {
         if (session != null || locked) return
+        app = context.applicationContext
         val laptop = Laptop(context.applicationContext)
         val mine = ++generation
         everReady = false
@@ -202,7 +223,7 @@ object Remote {
     }
 
     private fun state(link: String, why: String? = null) {
-        window?.tell("state", JSONObject().put("link", link).put("why", why).put("mic", micOn).put("sound", soundOn).put("away", away).apply {
+        window?.tell("state", JSONObject().put("link", link).put("why", why).put("mic", micOn).put("sound", speakerHere).put("away", away).apply {
             size?.let { put("width", it.first).put("height", it.second) }
         })
     }
