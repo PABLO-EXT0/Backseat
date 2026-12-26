@@ -1,0 +1,13 @@
+[Unit]
+Description=Backseat: see and control this laptop from your phone
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+ExecStart=%h/.local/bin/backseat
+StandardInput=null
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=graphical-session.target

@@ -1,0 +1,124 @@
+name: Backseat CI
+
+# Builds and tests only. Nothing here publishes, signs or uses a secret.
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main, "claude/**"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: backseat-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  laptop:
+    name: Laptop (checks and tests)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Install system packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libpipewire-0.3-dev libclang-dev pkg-config
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # v1
+        with:
+          toolchain: stable
+          components: rustfmt, clippy
+      - run: cargo fmt --all --check
+      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - run: cargo test --workspace --locked
+      # The same download a release makes, installed into an empty home.
+      - name: Pack and install the laptop download
+        run: |
+          set -euo pipefail
+          cargo build --release --locked
+          .github/scripts/pack-laptop.sh target/release/phone-remote-host "$RUNNER_TEMP/laptop.tar.gz"
+          mkdir "$RUNNER_TEMP/unpacked" "$RUNNER_TEMP/home" "$RUNNER_TEMP/stubs"
+          tar -C "$RUNNER_TEMP/unpacked" -xzf "$RUNNER_TEMP/laptop.tar.gz"
+          for tool in systemctl ffmpeg pw-metadata wpctl; do
+            printf '#!/bin/sh\n' >"$RUNNER_TEMP/stubs/$tool"
+            chmod +x "$RUNNER_TEMP/stubs/$tool"
+          done
+          HOME="$RUNNER_TEMP/home" PATH="$RUNNER_TEMP/stubs:$PATH" "$RUNNER_TEMP/unpacked/backseat/install.sh"
+          test -x "$RUNNER_TEMP/home/.local/bin/backseat"
+          test -f "$RUNNER_TEMP/home/.config/systemd/user/backseat.service"
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 22
+      - name: Check the release scripts on made-up files
+        run: |
+          npm ci --ignore-scripts --prefix .github/release
+          .github/scripts/test-release-scripts.sh
+
+  android:
+    name: Android (link tests, debug and release APK)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - name: Install Gradle and the Android SDK parts
+        run: .github/scripts/android-tools.sh
+      - name: Test the phone's link code
+        run: gradle --no-daemon -p android-link test
+      - name: Build the APKs
+        run: gradle --no-daemon -p android :app:assembleDebug :app:assembleRelease
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: backseat-debug-apk
+          path: android/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 7
+
+  # The real app in an emulator against the real laptop side in a Sway session.
+  end-to-end:
+    name: Phone to laptop (emulator)
+    needs: android
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 22
+      - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # v1
+        with:
+          toolchain: stable
+      - name: Install the desktop, sound and video parts
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libpipewire-0.3-dev libclang-dev pkg-config \
+            sway foot wl-clipboard ffmpeg pipewire pipewire-pulse wireplumber pulseaudio-utils dbus
+      - name: Build the laptop side
+        run: cargo build --locked
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: backseat-debug-apk
+          path: apk
+      - name: Start the emulator
+        run: .github/e2e/emulator.sh
+      - name: Drive the app
+        run: dbus-run-session -- .github/e2e/run.sh apk/app-debug.apk e2e-out
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: always()
+        with:
+          name: backseat-e2e
+          path: e2e-out
+          retention-days: 7
