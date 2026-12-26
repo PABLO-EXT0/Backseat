@@ -19,5 +19,16 @@ ADB="$ANDROID_HOME/platform-tools/adb"
 timeout 600 bash -c "until [ \"\$($ADB shell getprop sys.boot_completed | tr -d '\r')\" = 1 ]; do sleep 5; done"
 "$ADB" shell settings put secure show_ime_with_hard_keyboard 1
 "$ADB" shell settings put global window_animation_scale 0
+"$ADB" shell settings put system screen_off_timeout 1800000
+"$ADB" shell svc power stayon true
 "$ADB" shell locksettings set-pin 1111
+# A phone with a lock starts locked: unlock it once, as its owner would.
+sleep 5
+"$ADB" shell input keyevent 224
+"$ADB" shell wm dismiss-keyguard
+sleep 2
+"$ADB" shell input text 1111
+"$ADB" shell input keyevent 66
+sleep 3
+"$ADB" shell dumpsys window | grep -i -E "keyguard|mCurrentFocus" | head -8
 echo "$ANDROID_HOME/platform-tools" >>"$GITHUB_PATH"

@@ -23,9 +23,10 @@ await new Promise((ok, no) => { socket.onopen = ok; socket.onerror = no; });
 let id = 0;
 const waiting = new Map();
 socket.onmessage = e => { const m = JSON.parse(e.data); waiting.get(m.id)?.(m); };
+socket.onclose = () => { console.error('the page closed: did the app or the emulator die?'); process.exit(1); };
 async function js(expression) {
   const n = ++id;
-  const reply = await new Promise(r => { waiting.set(n, r); socket.send(JSON.stringify({ id: n, method: 'Runtime.evaluate', params: { expression, returnByValue: true } })); });
+  const reply = await new Promise((r, no) => { setTimeout(() => no(new Error(`the page did not answer: ${expression}`)), 30_000).unref(); waiting.set(n, r); socket.send(JSON.stringify({ id: n, method: 'Runtime.evaluate', params: { expression, returnByValue: true } })); });
   assert(!reply.result.exceptionDetails, `page error in ${expression}: ${JSON.stringify(reply.result.exceptionDetails)}`);
   return reply.result.result.value;
 }
@@ -119,4 +120,5 @@ sh(`input tap ${(x1 + x2) >> 1} ${(y1 + y2) >> 1}`);
 await sleep(4000);
 assert.equal(connections(), '', 'something stayed connected after the mic was turned off while away');
 console.log('all checks passed');
+socket.onclose = null;
 socket.close();

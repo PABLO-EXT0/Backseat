@@ -39,7 +39,8 @@ adb shell pm grant space.vortexmc.backseat.debug android.permission.POST_NOTIFIC
 adb logcat -c
 status=0
 LINK="$LINK" HOST="$ROOT/target/debug/phone-remote-host" OUT="$OUT" TYPED="$WORK/typed.txt" node "$ROOT/.github/e2e/drive.mjs" || status=$?
-adb logcat -d >"$OUT/logcat.txt" || true
+timeout 60 adb logcat -d >"$OUT/logcat.txt" || true
+cp "$RUNNER_TEMP/emulator.log" "$OUT/" || true
 # The pairing code is spent, but it has no business in an uploaded log.
 sed -i 's/code=[A-Za-z0-9_-]*/code=…/g' "$WORK/host.log"
 exit $status
