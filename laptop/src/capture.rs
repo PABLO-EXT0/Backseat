@@ -4,7 +4,7 @@
 
 use std::io::Write;
 use std::os::fd::AsFd;
-use std::process::{Child, ChildStdin, Command, Stdio};
+use std::process::{Child, ChildStdin, Stdio};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -20,7 +20,7 @@ use wayland_protocols_wlr::screencopy::v1::client::{
 };
 
 use crate::desktop::{Frame, Screen};
-use crate::flv;
+use crate::{flv, host};
 
 const MAX_FPS: u64 = 30;
 /// Small text has to stay readable when zoomed in on, so the picture is sent at
@@ -173,15 +173,11 @@ fn pixel_format(format: wl_shm::Format) -> Result<&'static str> {
     })
 }
 
-fn ffmpeg() -> String {
-    std::env::var("PHONE_REMOTE_FFMPEG").unwrap_or_else(|_| "ffmpeg".into())
-}
-
 /// NVIDIA's encoder when it works on this laptop, otherwise the processor.
 fn encoder_args() -> Vec<&'static str> {
     static NVENC: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     let nvenc = *NVENC.get_or_init(|| {
-        Command::new(ffmpeg())
+        host::command(host::ffmpeg())
             .args(["-v", "quiet", "-f", "lavfi", "-i", "color=s=640x360:d=0.1"])
             .args(["-c:v", "h264_nvenc", "-f", "null", "-"])
             .stdin(Stdio::null())
@@ -223,7 +219,7 @@ fn encoder_args() -> Vec<&'static str> {
 
 fn start_encoder(shape: Shape) -> Result<Child> {
     let size = format!("{}x{}", shape.width, shape.height);
-    Command::new(ffmpeg())
+    host::command(host::ffmpeg())
         .args(["-v", "error", "-probesize", "32", "-analyzeduration", "0"])
         .args([
             "-f",

@@ -30,7 +30,7 @@ export PHONE_REMOTE_DIR="$WORK/data" # for "status" later
 echo pair >&3
 sleep 1
 # 10.0.2.2 is how the emulator reaches the machine it runs on.
-LINK=$(grep -ao 'phoneremote://[^[:space:]]*' "$WORK/host.log" | tail -n 1 | sed 's/&at=.*/\&at=10.0.2.2:47800/')
+LINK=$(grep -ao 'phoneremote://[^[:space:]]*' "$WORK/host.log" | tail -n 1 | sed 's/&at=.*/\&at=10.0.2.2:47810/')
 test -n "$LINK"
 
 adb install -r "$APK"

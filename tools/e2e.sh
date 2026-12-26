@@ -5,11 +5,12 @@
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 WORK=$(mktemp -d)
-cargo build -q --manifest-path "$ROOT/Cargo.toml"
+# BACKSEAT=<AppImage> tests the built app in place of a debug build.
+if [ -z "${BACKSEAT:-}" ]; then cargo build -q -p phone-remote-host --manifest-path "$ROOT/Cargo.toml"; fi
 mkfifo "$WORK/in"
 foot sh -c "stty -echonl; cat > '$WORK/typed.txt'" >/dev/null 2>&1 &
 FOOT=$!
-PHONE_REMOTE_DIR="$WORK/data" "$ROOT/target/debug/phone-remote-host" < "$WORK/in" > "$WORK/host.log" 2>&1 &
+PHONE_REMOTE_DIR="$WORK/data" ${BACKSEAT:-"$ROOT/target/debug/phone-remote-host"} ${BACKSEAT:+--service} < "$WORK/in" > "$WORK/host.log" 2>&1 &
 HOST=$!
 exec 3>"$WORK/in"
 trap 'kill $HOST $FOOT 2>/dev/null || true' EXIT
@@ -19,12 +20,13 @@ if command -v swaymsg >/dev/null && swaymsg -t get_version >/dev/null 2>&1; then
     swaymsg -q "bindsym --whole-window Mod4+button5 exec touch $WORK/super_scroll"
 fi
 echo pair >&3
+[ -z "${BACKSEAT:-}" ] || sleep 8
 sleep 1
 export PHONE_REMOTE_LINK
-PHONE_REMOTE_LINK=$(grep -o 'phoneremote://.*' "$WORK/host.log" | sed "s/&at=.*/\&at=127.0.0.1:47800/")
+PHONE_REMOTE_LINK=$(grep -o 'phoneremote://.*' "$WORK/host.log" | sed "s/&at=.*/\&at=127.0.0.1:47810/")
 (cd "$ROOT/android-link" && gradle --no-daemon -q ${GRADLE_ARGS:-} test)
 echo "--- phones known to the running server:"
-PHONE_REMOTE_DIR="$WORK/data" "$ROOT/target/debug/phone-remote-host" list | cut -c1-12,65-
+PHONE_REMOTE_DIR="$WORK/data" ${BACKSEAT:-"$ROOT/target/debug/phone-remote-host"} list | cut -c1-12,65-
 kill -TERM $HOST
 wait $HOST && echo "stopped cleanly"
 test ! -e "$WORK/data/control.sock"

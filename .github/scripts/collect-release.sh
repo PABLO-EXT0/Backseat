@@ -18,5 +18,5 @@ take() {
   cp -- "$file" "$OUT/$2"
 }
 
-take linux-artifacts "backseat-laptop-${VERSION}-linux-x86_64.tar.gz"
+take linux-artifacts "Backseat-${VERSION}-linux-x86_64.AppImage"
 take android-artifacts "Backseat-${VERSION}-android-arm64.apk"

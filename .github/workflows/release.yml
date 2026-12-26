@@ -65,20 +65,24 @@ jobs:
 
       - name: Install system packages
         run: |
-          sudo apt-get update
-          sudo apt-get install -y libpipewire-0.3-dev libclang-dev pkg-config
+          .github/scripts/linux-packages.sh
 
       - uses: dtolnay/rust-toolchain@d915a31d3cb64096b97269d1c7dd6373c82e7d31 # v1
         with:
           toolchain: stable
 
-      - name: Build the laptop side
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+
+      - name: Build the laptop app
         run: |
           set -euo pipefail
+          npm ci --ignore-scripts --prefix .github/release
+          scripts/fetch-ffmpeg.sh
           cargo test --workspace --locked
-          cargo build --release --locked
           mkdir dist-artifacts
-          .github/scripts/pack-laptop.sh target/release/phone-remote-host "dist-artifacts/backseat-laptop-${RELEASE_VERSION}-linux-x86_64.tar.gz"
+          scripts/build-appimage.sh "$RELEASE_VERSION" "dist-artifacts/Backseat-${RELEASE_VERSION}-linux-x86_64.AppImage"
 
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:

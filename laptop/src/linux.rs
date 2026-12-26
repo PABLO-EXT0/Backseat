@@ -2,7 +2,6 @@
 //! microphone.
 
 use std::path::{Path, PathBuf};
-use std::process::Command;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
@@ -13,7 +12,7 @@ use crate::clipboard::Clipboard;
 use crate::desktop::{Desktop, Input, Mic, Rect, Screen};
 use crate::log::log;
 use crate::proto::{Action, MOD_SUPER};
-use crate::{capture, mic, wayland, windows};
+use crate::{capture, host, mic, wayland, windows};
 
 pub struct Linux {
     /// Where the old default microphone is noted.
@@ -52,7 +51,7 @@ impl Linux {
 }
 
 fn run(program: &str, args: &[&str]) -> Result<()> {
-    let status = Command::new(program)
+    let status = host::command(program)
         .args(args)
         .status()
         .context(program.to_string())?;
@@ -65,20 +64,24 @@ fn run(program: &str, args: &[&str]) -> Result<()> {
 impl Desktop for Linux {
     fn notice(&self, text: &str) {
         log(text);
-        // A notification too, where the desktop has something to show it with.
-        let child = Command::new("notify-send")
-            // "--": a phone may be named like an option.
-            .args(["--app-name=Backseat", "--", "Backseat"])
-            .arg(text.replace('&', "&amp;").replace('<', "&lt;"))
-            .spawn();
-        if let Ok(mut child) = child {
-            std::thread::spawn(move || child.wait());
-        }
+        // A notification too, where the desktop shows them. Sent over D-Bus, so
+        // nothing has to be installed for it.
+        let body = text.replace('&', "&amp;").replace('<', "&lt;");
+        std::thread::spawn(move || {
+            let shown = notify_rust::Notification::new()
+                .appname("Backseat")
+                .summary("Backseat")
+                .body(&body)
+                .show();
+            if let Err(e) = shown {
+                log(&format!("no notification: {e}"));
+            }
+        });
     }
 
     fn window_under_pointer(&self) -> Option<Rect> {
         windows::under_pointer(|what| {
-            let out = Command::new("hyprctl").args(["-j", what]).output().ok()?;
+            let out = host::command("hyprctl").args(["-j", what]).output().ok()?;
             out.status
                 .success()
                 .then(|| String::from_utf8(out.stdout).ok())?

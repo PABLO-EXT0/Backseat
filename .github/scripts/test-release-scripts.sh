@@ -10,7 +10,7 @@ WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
 export RELEASE_VERSION=1.2.3 REPO=owner/repo NOTES="- a note"
 PIN=f38b588d94399954b39092a604fd935d4b34ae6a191667bf2ea63402320b21ca
-LAPTOP_NAME=backseat-laptop-1.2.3-linux-x86_64.tar.gz
+LAPTOP_NAME=Backseat-1.2.3-linux-x86_64.AppImage
 APK_NAME=Backseat-1.2.3-android-arm64.apk
 
 mkdir -p "$WORK/in/linux-artifacts" "$WORK/in/android-artifacts"

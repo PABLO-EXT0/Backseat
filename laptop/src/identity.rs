@@ -120,6 +120,11 @@ impl Identity {
         Ok(code)
     }
 
+    /// Ends pairing: the code shown before stops working.
+    pub fn close_pairing(&self) {
+        self.state.lock().unwrap().pairing = None;
+    }
+
     /// The text of the QR code the phone scans.
     pub fn pairing_link(&self, code: &str, addresses: &[String]) -> String {
         format!(
