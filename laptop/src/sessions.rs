@@ -86,6 +86,57 @@ impl Drop for Stranger {
     }
 }
 
+type Open = BTreeMap<u64, (String, Role)>;
+
+#[derive(Clone)]
+pub struct Sessions(Arc<watch::Sender<(u64, Open)>>);
+
+impl Default for Sessions {
+    fn default() -> Self {
+        Self(Arc::new(watch::Sender::new((0, Open::new()))))
+    }
+}
+
+pub struct Listed {
+    all: Sessions,
+    id: u64,
+}
+
+impl Sessions {
+    pub fn add(&self, name: &str, role: Role) -> Listed {
+        let mut id = 0;
+        self.0.send_modify(|(next, open)| {
+            *next += 1;
+            id = *next;
+            open.insert(id, (name.into(), role));
+        });
+        Listed {
+            all: self.clone(),
+            id,
+        }
+    }
+
+    pub fn list(&self) -> Vec<(String, Role)> {
+        self.0.borrow().1.values().cloned().collect()
+    }
+
+    pub async fn empty(&self) {
+        let _ = self
+            .0
+            .subscribe()
+            .wait_for(|(_, open)| open.is_empty())
+            .await;
+    }
+}
+
+impl Drop for Listed {
+    fn drop(&mut self) {
+        self.all.0.send_modify(|(_, open)| {
+            open.remove(&self.id);
+        });
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use std::task::{Context, Waker};
@@ -136,56 +187,5 @@ mod tests {
             .collect();
         assert!(pushed_out(&home));
         assert!(!pushed_out(&relayed[1]));
-    }
-}
-
-type Open = BTreeMap<u64, (String, Role)>;
-
-#[derive(Clone)]
-pub struct Sessions(Arc<watch::Sender<(u64, Open)>>);
-
-impl Default for Sessions {
-    fn default() -> Self {
-        Self(Arc::new(watch::Sender::new((0, Open::new()))))
-    }
-}
-
-pub struct Listed {
-    all: Sessions,
-    id: u64,
-}
-
-impl Sessions {
-    pub fn add(&self, name: &str, role: Role) -> Listed {
-        let mut id = 0;
-        self.0.send_modify(|(next, open)| {
-            *next += 1;
-            id = *next;
-            open.insert(id, (name.into(), role));
-        });
-        Listed {
-            all: self.clone(),
-            id,
-        }
-    }
-
-    pub fn list(&self) -> Vec<(String, Role)> {
-        self.0.borrow().1.values().cloned().collect()
-    }
-
-    pub async fn empty(&self) {
-        let _ = self
-            .0
-            .subscribe()
-            .wait_for(|(_, open)| open.is_empty())
-            .await;
-    }
-}
-
-impl Drop for Listed {
-    fn drop(&mut self) {
-        self.all.0.send_modify(|(_, open)| {
-            open.remove(&self.id);
-        });
     }
 }
