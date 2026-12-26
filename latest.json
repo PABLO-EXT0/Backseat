@@ -1,17 +1,17 @@
 {
-  "version": "0.1.6",
-  "notes": "- Merge pull request #11 from PABLO-EXT0/claude/project-thread-c09aqt (3f1768c)\n- feat: offer Underpass's servers when setting up the relay, version 0.1.6 (f4a5cfa)\n- Merge pull request #10 from PABLO-EXT0/claude/project-thread-7s0bo7 (932efb0)\n- style: keep test modules last (17e2985)\n- chore: version 0.1.5 (ecf8f9f)\n- fix: away setup: tailnet addresses, unreachable relay, new key, restore on failure, relay cap (7ca0639)\n- Merge origin/main (0.1.4: call sound, speaker button, keyboard) (6c2bc43)\n- feat: set up the relay on your own server from the laptop app (956606e)\n- Merge pull request #9 from PABLO-EXT0/claude/project-thread-30y2ob (0a05203)\n- feat: reach the laptop from away through a relay (phone) (0cecb39)",
-  "pub_date": "2026-12-26T13:45:03Z",
+  "version": "0.1.7",
+  "notes": "- Merge pull request #12 from PABLO-EXT0/fix/ssh-key-discovery (05484dc)\n- fix: discover non-standard SSH keys and reconnect on auth limit, version 0.1.7 (2558e84)\n- Merge pull request #11 from PABLO-EXT0/claude/project-thread-c09aqt (3f1768c)\n- feat: offer Underpass's servers when setting up the relay, version 0.1.6 (f4a5cfa)\n- Merge pull request #10 from PABLO-EXT0/claude/project-thread-7s0bo7 (932efb0)\n- style: keep test modules last (17e2985)\n- chore: version 0.1.5 (ecf8f9f)\n- fix: away setup: tailnet addresses, unreachable relay, new key, restore on failure, relay cap (7ca0639)\n- Merge origin/main (0.1.4: call sound, speaker button, keyboard) (6c2bc43)\n- feat: set up the relay on your own server from the laptop app (956606e)",
+  "pub_date": "2026-12-26T16:38:38Z",
   "platforms": {
     "linux-x86_64": {
-      "url": "https://github.com/PABLO-EXT0/Backseat/releases/download/backseat-v0.1.6/Backseat-0.1.6-linux-x86_64.AppImage",
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSWk5VN3JQYUR2QThWRkdlQTFDZ1d6ZkRhSTRHYzMvUGI5SGhOUFZNSnVHekV2OGxNMkhsTXRwVUw3N3lZenFCRytsR1hLK3JrckljVHEyaGRMckt3RWJWbEpCS2g5eXd3PQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MjkyNzAyCWZpbGU6QmFja3NlYXQtMC4xLjYtbGludXgteDg2XzY0LkFwcEltYWdlCXZlcnNpb246MC4xLjYKZ3VjN2NsUG1OK0ZHZnJYZG1VN2R5WGUyclVYUXFOaUpsWGx0VFJDR29vUElLL016R3IySUh4a1Z1eEpBb3Z4Z2pBOEVGeHBaN21CbkxxQ3Q2bEdZRFE9PQo=",
-      "sha256": "2d02a24332bea982ba030ed78f0934badada8208c6d500333ecd9814ff79acd0"
+      "url": "https://github.com/PABLO-EXT0/Backseat/releases/download/backseat-v0.1.7/Backseat-0.1.7-linux-x86_64.AppImage",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSWk5VN3JQYUR2QXp1a0M4Rng4dzU1NTdtUlFwUnAxVUwxb3ZlbmR1SC9sdEw2Vy9iMTNpNzRQRTloUDhPS3hsYWlHZ1Q2ME5UZmRWU2N1Znl5REtYZ0NWaVpkTE1ZTGdJPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MzAzMTE3CWZpbGU6QmFja3NlYXQtMC4xLjctbGludXgteDg2XzY0LkFwcEltYWdlCXZlcnNpb246MC4xLjcKbHNybGEycnhMN09yTmw4TVk2M2RPcXFtTTVVWEIrcHlYdG9NQlA2VWE1OVg1eTFQWHVjRjFWN0lCTEJsVWk1Z1FPYWdXQjRnUzAzZ0NybWJKV0d2Qmc9PQo=",
+      "sha256": "46da2c6ea54109545082e4b1de8e6adb36b611985d7f526779f55b832964fb99"
     },
     "android-aarch64": {
-      "url": "https://github.com/PABLO-EXT0/Backseat/releases/download/backseat-v0.1.6/Backseat-0.1.6-android-arm64.apk",
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSWk5VN3JQYUR2QTM5RkNjTlNtZnhhS2ZRQVJncXRNSVI4aWNtMG9WYjd2UjdaTTkwbXFWaERFTmpxbHUxTThoWDd3TlVnMXdUSjVsamdxenRCZWtZK0NQK3VwaWJMandnPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MjkyNzAzCWZpbGU6QmFja3NlYXQtMC4xLjYtYW5kcm9pZC1hcm02NC5hcGsJdmVyc2lvbjowLjEuNgp6VUZVVDZnRXo5SnJtN1lrYUJGdVRUakdDVGlZOUlTbmZDRmI3ZkR2SjB6cEUyaGlMbXJPVWxtc0ZHamJaZ3ZYU1pFSTh1NkFIdndQZEdiSS9FZDNBZz09Cg==",
-      "sha256": "b2c05bd4c0f89c2d82700d6aea571f10e2ef31411ed7b8cf223d1bb7beedb616"
+      "url": "https://github.com/PABLO-EXT0/Backseat/releases/download/backseat-v0.1.7/Backseat-0.1.7-android-arm64.apk",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSWk5VN3JQYUR2QThzMFhTOEZhRHczcUFjQVcyNUtuRnBKNDZ4SDkyR0JkVDgwa3cxZ3pEMHVUZ3l1Tk5lRVFLdi9lWDhYRHN1cjFHVEdGVis1NEVqU1BXME1sbDFUZ2drPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4MzAzMTE3CWZpbGU6QmFja3NlYXQtMC4xLjctYW5kcm9pZC1hcm02NC5hcGsJdmVyc2lvbjowLjEuNwprNjF4MlQvTlZ5TW9EalkwYytrTXhHYzQ0bXRnaUxVRTd0ZFFzSlozbWt2OVVUNVpmQk9rakVXTDB6YXRORnY4d3ErMnYyL3lVZXJyT1grMzBLbmJDZz09Cg==",
+      "sha256": "06f5369b13f6cb6d8de2dd5a03fe1ba2f7442b318e00398c84d3d6dcb4585994"
     }
   }
 }
