@@ -1,0 +1,3 @@
+[workspace]
+members = ["laptop"]
+resolver = "2"
