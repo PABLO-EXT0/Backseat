@@ -16,6 +16,7 @@ installed copies can't update to any other.
 
 ## Installing the laptop side
 
-Unpack `backseat-laptop-<version>-linux-x86_64.tar.gz` and run `backseat/install.sh`. It installs what
-is missing (ffmpeg, PipeWire's tools), starts Backseat at every login and adds "Backseat: pair a
-phone" to the app menu. It does not update itself: run the newer download's `install.sh`.
+Orbit installs it, or download `Backseat-<version>-linux-x86_64.AppImage` and open it. The app copies
+itself to `~/.local/share/backseat/`, adds its menu entry and the background service (`--setup` does
+the same with no window) and updates itself from the feed. A 0.1.0 script install is replaced;
+paired phones are kept.

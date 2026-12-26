@@ -5,7 +5,6 @@
 
 use std::collections::VecDeque;
 use std::path::{Path, PathBuf};
-use std::process::Command;
 use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::Duration;
@@ -108,7 +107,7 @@ impl Drop for VirtualMic {
 }
 
 fn metadata(args: &[&str]) -> Result<String> {
-    let out = Command::new("pw-metadata")
+    let out = crate::host::command("pw-metadata")
         .args(args)
         .output()
         .context("pw-metadata")?;

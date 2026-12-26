@@ -4,3 +4,5 @@ android-link/.gradle/
 android-link/.kotlin/
 node_modules/
 /android/.gradle/
+src-tauri/binaries/
+src-tauri/gen/

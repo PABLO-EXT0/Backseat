@@ -39,7 +39,9 @@ class Laptop(context: Context) {
         val fingerprint = saved.getString("fingerprint", null) ?: return null
         val addresses = saved.getString("addresses", "").orEmpty().split(',').mapNotNull {
             val port = it.substringAfterLast(':', "").toIntOrNull() ?: return@mapNotNull null
-            it.substringBeforeLast(':') to port
+            // The laptop side moved off 47800, which Boxcar uses; a phone paired
+            // with 0.1.0 still has the old number saved.
+            it.substringBeforeLast(':') to if (port == 47800) 47810 else port
         }
         val dial = {
             var socket: Socket? = null

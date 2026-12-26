@@ -6,13 +6,37 @@ use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
 
 use anyhow::{Context, Result, bail};
+use serde::{Deserialize, Serialize};
 use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
 use tokio::net::{UnixListener, UnixStream};
 
-use crate::identity::Identity;
+use crate::identity::{Identity, PAIRING_LASTS, Phone};
 use crate::server::Server;
 
 pub const HELP: &str = "pair, list, status or remove <fingerprint>";
+
+/// What the window asks for, as JSON.
+#[derive(Debug, Serialize, Deserialize)]
+pub struct State {
+    pub version: String,
+    pub phones: Vec<Phone>,
+    pub connected: Vec<Connected>,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+pub struct Connected {
+    pub name: String,
+    /// "control", "mic" or "screen".
+    pub role: String,
+}
+
+/// A fresh pairing code for the window: the link and its QR code as SVG.
+#[derive(Debug, Serialize, Deserialize)]
+pub struct Code {
+    pub link: String,
+    pub svg: String,
+    pub seconds: u64,
+}
 
 /// The link as a QR code for a terminal: black on a middle grey, which a camera
 /// reads and which does not glare in a dark room.
@@ -25,12 +49,24 @@ fn qr(text: &str) -> Result<String> {
         .collect())
 }
 
+/// Black on a middle grey, which a camera reads and which does not glare.
+fn qr_svg(text: &str) -> Result<String> {
+    use qrcode::render::svg;
+    Ok(qrcode::QrCode::new(text)?
+        .render::<svg::Color>()
+        .min_dimensions(320, 320)
+        .dark_color(svg::Color("#000000"))
+        .light_color(svg::Color("#9a9a9a"))
+        .build())
+}
+
 /// Carries out one command.
 pub fn answer(
     line: &str,
     identity: &Identity,
     server: &Server,
     addresses: &[String],
+    version: &str,
 ) -> Result<String> {
     Ok(
         match line.trim().split_once(' ').unwrap_or((line.trim(), "")) {
@@ -38,6 +74,30 @@ pub fn answer(
                 let link = identity.pairing_link(&identity.open_pairing()?, addresses);
                 format!("{}{link}", qr(&link)?)
             }
+            ("code", _) => {
+                let link = identity.pairing_link(&identity.open_pairing()?, addresses);
+                serde_json::to_string(&Code {
+                    svg: qr_svg(&link)?,
+                    link,
+                    seconds: PAIRING_LASTS.as_secs(),
+                })?
+            }
+            ("cancel", _) => {
+                identity.close_pairing();
+                "ok".into()
+            }
+            ("state", _) => serde_json::to_string(&State {
+                version: version.into(),
+                phones: identity.phones(),
+                connected: server
+                    .connected()
+                    .into_iter()
+                    .map(|(name, role)| Connected {
+                        name,
+                        role: format!("{role:?}").to_lowercase(),
+                    })
+                    .collect(),
+            })?,
             ("list", _) => identity
                 .phones()
                 .iter()
@@ -72,6 +132,7 @@ pub async fn serve(
     identity: Identity,
     server: Server,
     addresses: fn() -> Vec<String>,
+    version: String,
 ) {
     while let Ok((stream, _)) = listener.accept().await {
         let mut stream = BufReader::new(stream);
@@ -79,7 +140,7 @@ pub async fn serve(
         if (&mut stream).take(1024).read_line(&mut line).await.is_err() {
             continue;
         }
-        let reply = answer(&line, &identity, &server, &addresses())
+        let reply = answer(&line, &identity, &server, &addresses(), &version)
             .unwrap_or_else(|e| format!("error: {e:#}"));
         let _ = stream.write_all(reply.as_bytes()).await;
     }

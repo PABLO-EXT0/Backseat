@@ -29,7 +29,7 @@ const feed = {
   notes: process.env.NOTES ?? "",
   pub_date: new Date().toISOString().replace(/\.\d+Z$/, "Z"),
   platforms: {
-    "linux-x86_64": checked(`backseat-laptop-${version}-linux-x86_64.tar.gz`),
+    "linux-x86_64": checked(`Backseat-${version}-linux-x86_64.AppImage`),
     "android-aarch64": checked(`Backseat-${version}-android-arm64.apk`),
   },
 };

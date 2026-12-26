@@ -1,7 +1,7 @@
 # Phone and laptop protocol (version 1)
 
 TLS 1.3 with a certificate on both sides, over any byte stream. Today the stream
-is a TCP connection on the home network (port 47800).
+is a TCP connection on the home network (port 47810).
 
 ## Pairing
 The laptop shows `phoneremote://pair?v=1&fp=<sha256 of its certificate>&code=<one-time>&at=<host:port,...>`.
