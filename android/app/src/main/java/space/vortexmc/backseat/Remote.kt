@@ -9,6 +9,7 @@ import android.os.SystemClock
 import org.json.JSONObject
 import space.vortexmc.remote.Events
 import space.vortexmc.remote.KIND_JSON
+import space.vortexmc.remote.Relay
 import space.vortexmc.remote.Session
 import space.vortexmc.remote.State
 
@@ -28,6 +29,8 @@ object Remote {
     private var generation = 0
     private var ready = false
     private var everReady = false
+    /** Connected through the relay, from away from home. */
+    private var away = false
     private var size: Pair<Int, Int>? = null
     private var watching = false
     var window: Screen? = null
@@ -142,6 +145,7 @@ object Remote {
                         ready = true
                         if (!everReady) window?.tell("name", state.laptopName)
                         everReady = true
+                        away = state.away
                         state("on")
                         screen()
                     }
@@ -158,7 +162,9 @@ object Remote {
                                 laptop.forget()
                                 state("unpaired", "Can’t reach your laptop. Make a new code on it and pair again")
                             } else {
-                                state("off", "Can’t reach your laptop. Is it awake and on this Wi-Fi?")
+                                // With a relay, being somewhere else is no reason to fail.
+                                val where = if (laptop.relay == null) "on this Wi-Fi" else "online"
+                                state("off", "Can’t reach your laptop. Is it awake and $where?")
                             }
                         }
                     }
@@ -175,6 +181,7 @@ object Remote {
                 }
             }
 
+            override fun relay(relay: Relay?) = on { laptop.relay = relay }
             override fun delay(milliseconds: Long) = on { window?.tell("delay", milliseconds) }
             override fun clipboard(text: String) = on { window?.tell("clip", text) }
             override fun window(x: Double, y: Double, width: Double, height: Double) = on {
@@ -216,7 +223,7 @@ object Remote {
     }
 
     private fun state(link: String, why: String? = null) {
-        window?.tell("state", JSONObject().put("link", link).put("why", why).put("mic", micOn).put("sound", speakerHere).apply {
+        window?.tell("state", JSONObject().put("link", link).put("why", why).put("mic", micOn).put("sound", speakerHere).put("away", away).apply {
             size?.let { put("width", it.first).put("height", it.second) }
         })
     }

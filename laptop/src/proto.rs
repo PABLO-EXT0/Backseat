@@ -78,6 +78,17 @@ pub enum Msg {
         version: u32,
         name: String,
     },
+    /// How to reach the laptop from away, sent after `welcome` on a control
+    /// connection. No fields when there is no relay.
+    Relay {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        host: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        port: Option<u16>,
+        /// The phone's key for the relay, in hex.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        key: Option<String>,
+    },
     Refused {
         reason: String,
     },

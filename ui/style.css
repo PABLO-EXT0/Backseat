@@ -4,7 +4,8 @@
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 body{margin:0;background:#0b171c;color:#f4ebdf;font:500 16px/1.45 Figtree,system-ui,sans-serif}
-main{max-width:520px;margin:0 auto;padding:20px 18px 28px;display:grid;gap:14px}
+html,body{height:100%;overflow:hidden}
+main{max-width:520px;margin:0 auto;padding:16px 18px;display:grid;gap:12px;align-content:start}
 header{text-align:center}
 h1{font:400 56px/1 League,sans-serif;margin:0;color:#f3cf63}
 h2{font:400 28px/1 League,sans-serif;margin:0 0 8px}
@@ -19,9 +20,9 @@ button:disabled{opacity:.5;cursor:default}
 .main{width:100%;background:#f3cf63;color:#173740}
 .big{font-size:18px;padding:15px}
 #code{text-align:center}
-#qr{display:block;width:100%;max-width:320px;margin:0 auto 12px;border-radius:14px}
+#qr{display:block;width:min(100%,320px,40vh);margin:0 auto 12px;border-radius:14px}
 .link{font:500 12px/1.4 ui-monospace,monospace;color:#b9cdd2;word-break:break-all;user-select:all;margin:10px 0 14px}
-ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+ul{list-style:none;margin:0;padding:0;display:grid;gap:8px;max-height:max(62px,16vh);overflow:auto}
 li{display:flex;align-items:center;gap:10px;background:#0e252c;border-radius:13px;padding:9px 9px 9px 14px}
 li span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 li small{display:block;color:#f3cf63;font-weight:700}
@@ -36,7 +37,7 @@ li small{display:block;color:#f3cf63;font-weight:700}
 footer{display:flex;justify-content:space-between;align-items:center;color:#94a7ad;font-size:14px}
 
 /* ---- motion: the flight overhead, pieces boarding one by one, presses that spring back ---- */
-#scene{display:block;width:100%;max-width:340px;margin:0 auto 4px;overflow:visible}
+#scene{display:block;width:min(100%,340px,34vh);margin:0 auto 4px;overflow:visible}
 .stars circle{fill:#f4ebdf;animation:twinkle 2.6s ease-in-out infinite}.stars circle:nth-child(2n){animation-delay:-.9s}.stars circle:nth-child(3n){animation-delay:-1.7s}
 @keyframes twinkle{50%{opacity:.15}}
 .route{fill:none;stroke:#f3cf63;stroke-width:3;stroke-linecap:round;stroke-dasharray:3 11;animation:run 1.4s linear infinite;transition:stroke .4s}
@@ -49,8 +50,8 @@ footer{display:flex;justify-content:space-between;align-items:center;color:#94a7
 .off .route{animation-play-state:paused;opacity:.35}.off .plane{opacity:.35}
 h1{animation:drop .8s var(--spring) backwards}
 @keyframes drop{from{opacity:0;translate:0 -30px}}
-main>*:not(header){animation:board .7s var(--spring) backwards}
-main>:nth-child(3){animation-delay:.05s}main>:nth-child(4){animation-delay:.1s}main>:nth-child(5){animation-delay:.15s}main>:nth-child(6){animation-delay:.2s}main>:nth-child(7){animation-delay:.26s}main>:nth-child(8){animation-delay:.32s}main>:nth-child(9){animation-delay:.38s}
+.view>*:not(header){animation:board .7s var(--spring) backwards}
+.view>:nth-child(3){animation-delay:.05s}.view>:nth-child(4){animation-delay:.1s}.view>:nth-child(5){animation-delay:.15s}.view>:nth-child(6){animation-delay:.2s}.view>:nth-child(7){animation-delay:.26s}.view>:nth-child(8){animation-delay:.32s}.view>:nth-child(9){animation-delay:.38s}
 @keyframes board{from{opacity:0;translate:0 46px;scale:.94}}
 button{transition:transform .5s var(--spring),box-shadow .3s,background-color .2s,opacity .2s}button:active{transition-duration:.04s;transform:translateY(3px) scale(.96)}
 .main:not(:disabled):hover{transform:translateY(-2px)}.main:not(:disabled):active{transform:translateY(3px) scale(.96)}
@@ -70,4 +71,40 @@ li small{animation:twinkle 1.6s ease-in-out infinite}
 .switch input:checked::after{transform:none;translate:22px 0}.switch:active input::after{width:28px}.switch:active input:checked::after{translate:16px 0}
 button.working{animation:busy .9s ease-in-out infinite}
 @keyframes busy{50%{opacity:.75;scale:.98}}
+/* ---- away from home ---- */
+.coding>.card:not(.pairing){display:none!important}
+.nav{display:flex;align-items:center;gap:14px;text-align:left;font:500 16px/1.45 Figtree,sans-serif;box-shadow:none;width:100%}
+.nav:active{box-shadow:none}
+.nav span{flex:1}.nav b{display:block;font-weight:800}
+.nav small{display:block;color:#b9cdd2;font-size:14px;overflow-wrap:anywhere}
+.nav i{font:400 34px/1 League,sans-serif;font-style:normal;color:#f3cf63;transition:translate .5s var(--spring)}
+.nav:hover i{translate:6px 0}
+.top{display:flex;align-items:center;gap:14px}
+.top h2{margin:0;font-size:40px;color:#f3cf63}
+#back{font-size:24px;line-height:1;width:44px;height:44px;padding:0 0 4px}
+.quiet{color:#b9cdd2;font-size:14px}
+form{display:grid;gap:10px}
+form .pair{display:flex;gap:10px}
+form .pair label{flex:1}form .pair label.small{flex:0 0 92px}
+label{display:grid;gap:4px;font-weight:700;font-size:14px}
+.switch{font-size:16px}.switch b{font-weight:800}.switch small{font-weight:500}
+form input{width:100%;font:500 16px Figtree,sans-serif;color:#f4ebdf;background:#0b171c;border:2px solid transparent;border-radius:13px;padding:10px 12px;transition:border-color .25s,transform .4s var(--spring)}
+form input:focus{outline:0;border-color:#f3cf63;transform:scale(1.015)}
+form input::placeholder{color:#94a7ad}
+form input[type=number]{appearance:textfield}form input::-webkit-inner-spin-button{appearance:none}
+.others{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}.others:not(:has(button:not([hidden]))){display:none}
+.on{text-align:center}.on p{margin-bottom:8px}.on button{margin:8px 4px 0}
+.note{color:#f3cf63}
+.beam{display:flex;justify-content:center;gap:10px;height:30px;align-items:center;margin-bottom:8px}
+.beam i{width:12px;height:12px;border-radius:50%;background:#f3cf63;animation:hop 1.2s ease-in-out infinite}
+.beam i:nth-child(2){animation-delay:.15s}.beam i:nth-child(3){animation-delay:.3s}
+@keyframes hop{40%{translate:0 -10px;scale:1.2}}
+#steps{list-style:none;margin:0;display:grid;gap:14px}
+#steps li{all:unset;display:flex;align-items:center;gap:12px;color:#94a7ad;font-weight:700;animation:slide .5s var(--spring) backwards;transition:color .3s}
+#steps li:nth-child(2){animation-delay:.05s}#steps li:nth-child(3){animation-delay:.1s}#steps li:nth-child(4){animation-delay:.15s}#steps li:nth-child(5){animation-delay:.2s}
+#steps li::before{content:"";width:16px;height:16px;border-radius:50%;border:3px solid #94a7ad55;flex:none;transition:background-color .3s,border-color .3s}
+#steps li.done{color:#f4ebdf}#steps li.done::before{background:#f3cf63;border-color:#f3cf63}
+#steps li.now{color:#f3cf63}#steps li.now::before{border-color:#f3cf63;border-top-color:transparent;animation:spin .7s linear infinite}
+@keyframes spin{to{rotate:360deg}}
+@media(max-height:640px){main{gap:8px;padding-block:10px}.card{padding:12px 14px}h1{font-size:40px}#scene{width:min(100%,200px)}form{gap:7px}form input{padding:7px 10px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}

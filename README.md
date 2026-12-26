@@ -4,8 +4,9 @@ See and control your Linux laptop from your Android phone, hear the laptop's sou
 
 - `laptop/`: the laptop side (Rust), for wlroots-style Wayland desktops such as Hyprland and Sway.
 - `android/`: the phone app. `android-link/` is its side of the link, plain Kotlin.
-- `src-tauri/`, `ui/`: the laptop app, one AppImage with ffmpeg inside. It sets itself up.
-- `scripts/`: fetching that ffmpeg and building the AppImage. `docs/`: protocol, security and releasing.
+- `relay/`: the small relay for reaching the laptop from away.
+- `src-tauri/`, `ui/`: the laptop app, one AppImage with ffmpeg and the relay inside. It sets itself up.
+- `scripts/`: fetching that ffmpeg, building the relay and the AppImage. `docs/`: protocol, security and releasing.
 
 ```sh
 scripts/fetch-ffmpeg.sh                     # once: the app's build looks for it
@@ -17,6 +18,12 @@ gradle -p android :app:assembleDebug
 tools/e2e.sh                                # phone code against laptop side, inside a Sway session
 ```
 
-Not done: connecting away from home, the webcam, more than one screen.
+## Away from home
+
+In the laptop app open "Use it away from home", enter your server's address, SSH port, user and
+password (or leave it empty to use your SSH key) and press "Set it up". The server needs Linux with
+systemd, on x86_64 or aarch64. Phones learn the server the next time they connect at home.
+
+Not done: the webcam, more than one screen.
 
 Licensed under GPL-3.0; see [LICENSE](LICENSE).

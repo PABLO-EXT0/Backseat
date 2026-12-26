@@ -104,9 +104,16 @@ class Link private constructor(private val socket: SSLSocket) : AutoCloseable {
     override fun close() = socket.close()
 
     companion object {
-        fun connect(host: String, port: Int): Socket = Socket().apply {
-            tcpNoDelay = true
-            connect(InetSocketAddress(host, port), 3000)
+        fun connect(host: String, port: Int, timeoutMillis: Int = 3000): Socket {
+            val socket = Socket()
+            try {
+                socket.tcpNoDelay = true
+                socket.connect(InetSocketAddress(host, port), timeoutMillis)
+            } catch (e: Exception) {
+                socket.close()
+                throw e
+            }
+            return socket
         }
 
         /**

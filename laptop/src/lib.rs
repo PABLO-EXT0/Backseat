@@ -13,6 +13,7 @@ pub mod local;
 pub mod log;
 pub mod mic;
 pub mod proto;
+pub mod relay;
 pub mod server;
 pub mod service;
 mod sessions;

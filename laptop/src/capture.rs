@@ -22,10 +22,32 @@ use wayland_protocols_wlr::screencopy::v1::client::{
 use crate::desktop::{Frame, Screen};
 use crate::{flv, host};
 
-const MAX_FPS: u64 = 30;
 /// Small text has to stay readable when zoomed in on, so the picture is sent at
 /// the screen's full size, at a set quality, with room for bursts.
-const MAX_BITRATE: &str = "25M";
+struct Quality {
+    fps: u64,
+    max_bitrate: &'static str,
+    buffer: &'static str,
+    /// The encoders' constant quality: higher is coarser and smaller.
+    nvenc: &'static str,
+    x264: &'static str,
+}
+
+const AT_HOME: Quality = Quality {
+    fps: 30,
+    max_bitrate: "25M",
+    buffer: "4M",
+    nvenc: "19",
+    x264: "20",
+};
+/// Through the relay, which may be mobile data.
+const AWAY: Quality = Quality {
+    fps: 15,
+    max_bitrate: "2500k",
+    buffer: "1M",
+    nvenc: "28",
+    x264: "28",
+};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 struct Shape {
@@ -174,7 +196,7 @@ fn pixel_format(format: wl_shm::Format) -> Result<&'static str> {
 }
 
 /// NVIDIA's encoder when it works on this laptop, otherwise the processor.
-fn encoder_args() -> Vec<&'static str> {
+fn encoder_args(quality: &Quality) -> Vec<&'static str> {
     static NVENC: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     let nvenc = *NVENC.get_or_init(|| {
         host::command(host::ffmpeg())
@@ -199,7 +221,7 @@ fn encoder_args() -> Vec<&'static str> {
             "-rc",
             "vbr",
             "-cq",
-            "19",
+            quality.nvenc,
             "-b:v",
             "0",
         ]
@@ -212,12 +234,12 @@ fn encoder_args() -> Vec<&'static str> {
             "-tune",
             "zerolatency",
             "-crf",
-            "20",
+            quality.x264,
         ]
     }
 }
 
-fn start_encoder(shape: Shape) -> Result<Child> {
+fn start_encoder(shape: Shape, quality: &Quality) -> Result<Child> {
     let size = format!("{}x{}", shape.width, shape.height);
     host::command(host::ffmpeg())
         .args(["-v", "error", "-probesize", "32", "-analyzeduration", "0"])
@@ -236,9 +258,11 @@ fn start_encoder(shape: Shape) -> Result<Child> {
             "-fps_mode",
             "passthrough",
         ])
-        .args(encoder_args())
-        .args(["-pix_fmt", "yuv420p", "-bf", "0", "-g", "60"])
-        .args(["-maxrate", MAX_BITRATE, "-bufsize", "4M"])
+        .args(encoder_args(quality))
+        // A key frame every two seconds or so.
+        .args(["-pix_fmt", "yuv420p", "-bf", "0"])
+        .args(["-g", &(quality.fps * 2).to_string()])
+        .args(["-maxrate", quality.max_bitrate, "-bufsize", quality.buffer])
         .args(["-flush_packets", "1", "-f", "flv", "-"])
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
@@ -251,10 +275,11 @@ fn feed(
     mut to: ChildStdin,
     first: Shape,
     frames: &mpsc::Sender<Frame>,
+    fps: u64,
 ) -> Result<()> {
     let stop = || frames.is_closed();
     let mut pixels = Vec::new();
-    let pace = Duration::from_millis(1000 / MAX_FPS);
+    let pace = Duration::from_millis(1000 / fps);
     capturer.pixels(&mut pixels)?;
     to.write_all(&pixels)?;
     loop {
@@ -269,8 +294,9 @@ fn feed(
     }
 }
 
-/// Starts capturing the first screen.
-pub fn start() -> Result<Screen> {
+/// Starts capturing the first screen. `away` sends less.
+pub fn start(away: bool) -> Result<Screen> {
+    let quality = if away { &AWAY } else { &AT_HOME };
     let (frames, received) = mpsc::channel(2);
     let (ready, started) = std::sync::mpsc::channel();
     thread::spawn(move || {
@@ -278,7 +304,7 @@ pub fn start() -> Result<Screen> {
             let mut capturer = Capturer::new()?;
             let deadline = Instant::now() + Duration::from_secs(3);
             let shape = capturer.grab(false, &|| Instant::now() > deadline)?;
-            let child = start_encoder(shape)?;
+            let child = start_encoder(shape, quality)?;
             anyhow::Ok((capturer, shape, child))
         })();
         let (mut capturer, shape, mut child) = match begun {
@@ -303,7 +329,7 @@ pub fn start() -> Result<Screen> {
                 }
             }
         });
-        if let Err(e) = feed(&mut capturer, input, shape, &frames)
+        if let Err(e) = feed(&mut capturer, input, shape, &frames, quality.fps)
             && !frames.is_closed()
         {
             crate::log::log(&format!("screen: {e:#}"));

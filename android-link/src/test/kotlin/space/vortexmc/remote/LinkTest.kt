@@ -12,7 +12,7 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
-private fun phoneKeys(): Array<KeyManager> {
+internal fun phoneKeys(): Array<KeyManager> {
     val file = File.createTempFile("phone", ".p12").apply { delete(); deleteOnExit() }
     val password = "throwaway"
     val made = ProcessBuilder(
@@ -176,7 +176,7 @@ class LinkTest {
                 stopped.incrementAndGet()
             }
         }
-        Session({ Link.connect(host, port) }, link.fingerprint, keys, "test phone", null, events).use {
+        Session(Reach(listOf(host to port)), link.fingerprint, keys, "test phone", null, events).use {
             assertTrue(ready.await(5, TimeUnit.SECONDS), "never ready")
             assertTrue(delayed.await(5, TimeUnit.SECONDS), "no pong")
             it.send { control -> control.key("escape") }

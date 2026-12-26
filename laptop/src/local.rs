@@ -11,9 +11,10 @@ use tokio::io::{AsyncBufReadExt, AsyncReadExt, AsyncWriteExt, BufReader};
 use tokio::net::{UnixListener, UnixStream};
 
 use crate::identity::{Identity, PAIRING_LASTS, Phone};
+use crate::relay;
 use crate::server::Server;
 
-pub const HELP: &str = "pair, list, status or remove <fingerprint>";
+pub const HELP: &str = "pair, list, status, relay or remove <fingerprint>";
 
 /// What the window asks for, as JSON.
 #[derive(Debug, Serialize, Deserialize)]
@@ -60,6 +61,15 @@ fn qr_svg(text: &str) -> Result<String> {
         .build())
 }
 
+/// Opens pairing and writes the link for it.
+fn link(identity: &Identity, server: &Server, addresses: &[String]) -> Result<String> {
+    let mut link = identity.pairing_link(&identity.open_pairing()?, addresses);
+    if let Some(relay) = server.relay() {
+        link += &relay.link_fields()?;
+    }
+    Ok(link)
+}
+
 /// Carries out one command.
 pub fn answer(
     line: &str,
@@ -71,16 +81,21 @@ pub fn answer(
     Ok(
         match line.trim().split_once(' ').unwrap_or((line.trim(), "")) {
             ("pair", _) => {
-                let link = identity.pairing_link(&identity.open_pairing()?, addresses);
+                let link = link(identity, server, addresses)?;
                 format!("{}{link}", qr(&link)?)
             }
             ("code", _) => {
-                let link = identity.pairing_link(&identity.open_pairing()?, addresses);
+                let link = link(identity, server, addresses)?;
                 serde_json::to_string(&Code {
                     svg: qr_svg(&link)?,
                     link,
                     seconds: PAIRING_LASTS.as_secs(),
                 })?
+            }
+            // Read relay.json again, after it was written or removed.
+            ("relay", _) => {
+                server.set_relay(relay::Config::load(identity.dir())?);
+                "ok".into()
             }
             ("cancel", _) => {
                 identity.close_pairing();

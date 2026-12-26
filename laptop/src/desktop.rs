@@ -58,7 +58,8 @@ pub trait Desktop: Send + Sync + 'static {
     fn input(&self) -> Result<Box<dyn Input>>;
     /// The microphone exists until the returned value is dropped.
     fn mic(&self) -> Result<Box<dyn Mic>>;
-    fn screen(&self) -> Result<Screen>;
+    /// `away` when the phone is reached through the relay: use less data.
+    fn screen(&self, away: bool) -> Result<Screen>;
     /// The laptop's sound goes to the phone while this exists.
     fn speaker(&self) -> Result<Speaker>;
     fn set_clipboard(&self, text: String) -> Result<()>;

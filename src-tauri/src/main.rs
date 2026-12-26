@@ -1,6 +1,7 @@
 //! The laptop app. Opened normally it is the window, and sets itself up to run
 //! in the background. With `--service` it is that background part.
 
+mod away;
 mod setup;
 mod update;
 mod window;

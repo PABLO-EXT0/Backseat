@@ -17,6 +17,7 @@ use crate::identity::Identity;
 use crate::linux::Linux;
 use crate::local;
 use crate::log::log;
+use crate::relay;
 use crate::server::Server;
 
 /// Not 47800: Boxcar listens there.
@@ -213,6 +214,12 @@ async fn serve(identity: Identity, data: &Path, version: &str) -> Result<Own> {
         Arc::new(Linux::new(data)?),
         name.trim().into(),
     )?;
+    // A damaged file must not stop the laptop working at home.
+    match relay::Config::load(data) {
+        Ok(config) => server.set_relay(config),
+        Err(e) => log(&format!("{e:#}")),
+    }
+    tokio::spawn(relay::run(server.clone()));
     let at = std::env::var("PHONE_REMOTE_LISTEN").unwrap_or_else(|_| "0.0.0.0".into());
     let listener = TcpListener::bind((at.as_str(), port()?)).await?;
     let listening = server.clone();
@@ -253,27 +260,6 @@ async fn serve(identity: Identity, data: &Path, version: &str) -> Result<Own> {
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn notices_an_update_and_a_removal() {
-        let dir = std::env::temp_dir().join(format!("backseat-own-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
-        let app = dir.join("app");
-        std::fs::write(&app, "one").unwrap();
-        let started = identity_of(&std::fs::metadata(&app).unwrap());
-        assert_eq!(own_file(&app, started), Own::Same);
-        std::fs::write(dir.join("new"), "second").unwrap();
-        std::fs::rename(dir.join("new"), &app).unwrap();
-        assert_eq!(own_file(&app, started), Own::Replaced);
-        std::fs::remove_file(&app).unwrap();
-        assert_eq!(own_file(&app, started), Own::Gone);
-        std::fs::remove_dir_all(&dir).unwrap();
-    }
-}
-
-#[cfg(test)]
 mod address_tests {
     use super::home_addresses;
 
@@ -293,5 +279,26 @@ mod address_tests {
     fn without_a_card_leaves_out_tunnels_and_containers() {
         let found = home_addresses(LISTED, |_| false, |n| n == "underpass");
         assert_eq!(found, [std::net::Ipv4Addr::new(192, 168, 1, 23)]);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn notices_an_update_and_a_removal() {
+        let dir = std::env::temp_dir().join(format!("backseat-own-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let app = dir.join("app");
+        std::fs::write(&app, "one").unwrap();
+        let started = identity_of(&std::fs::metadata(&app).unwrap());
+        assert_eq!(own_file(&app, started), Own::Same);
+        std::fs::write(dir.join("new"), "second").unwrap();
+        std::fs::rename(dir.join("new"), &app).unwrap();
+        assert_eq!(own_file(&app, started), Own::Replaced);
+        std::fs::remove_file(&app).unwrap();
+        assert_eq!(own_file(&app, started), Own::Gone);
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }

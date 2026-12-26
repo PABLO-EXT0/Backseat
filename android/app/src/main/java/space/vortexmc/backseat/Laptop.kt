@@ -4,11 +4,10 @@ import android.content.Context
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
 import space.vortexmc.remote.Events
-import space.vortexmc.remote.Link
 import space.vortexmc.remote.PairingLink
+import space.vortexmc.remote.Reach
+import space.vortexmc.remote.Relay
 import space.vortexmc.remote.Session
-import java.io.IOException
-import java.net.Socket
 import java.security.KeyPairGenerator
 import java.security.KeyStore
 import java.security.spec.ECGenParameterSpec
@@ -31,7 +30,22 @@ class Laptop(context: Context) {
             .putString("code", link.code)
             .putString("addresses", link.addresses.joinToString(",") { "${it.first}:${it.second}" })
             .apply()
+        relay = link.relay
     }
+
+    /** For reaching the laptop from away. Kept with the pairing, so out of backups, and gone with it. */
+    var relay: Relay?
+        get() = Relay.of(
+            saved.getString("relayHost", "").orEmpty(),
+            saved.getInt("relayPort", 0),
+            saved.getString("relayKey", "").orEmpty(),
+        )
+        set(relay) {
+            val edit = saved.edit()
+            if (relay == null) edit.remove("relayHost").remove("relayPort").remove("relayKey")
+            else edit.putString("relayHost", relay.host).putInt("relayPort", relay.port).putString("relayKey", relay.key)
+            edit.apply()
+        }
 
     fun forget() = saved.edit().clear().apply()
 
@@ -46,20 +60,7 @@ class Laptop(context: Context) {
             // with 0.1.0 still has the old number saved.
             it.substringBeforeLast(':') to if (port == 47800) 47810 else port
         }
-        val dial = {
-            var socket: Socket? = null
-            var failed = IOException("no address for the laptop")
-            for ((host, port) in addresses) {
-                try {
-                    socket = Link.connect(host, port)
-                    break
-                } catch (e: IOException) {
-                    failed = e
-                }
-            }
-            socket ?: throw failed
-        }
-        return Session(dial, fingerprint, keys(), phoneName, saved.getString("code", null), events)
+        return Session(Reach(addresses, relay), fingerprint, keys(), phoneName, saved.getString("code", null), events)
     }
 
     /** The phone's own key and certificate. The private half never leaves the Keystore. */

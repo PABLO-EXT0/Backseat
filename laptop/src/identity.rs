@@ -64,7 +64,7 @@ pub struct Identity {
 }
 
 /// Writes a file only its owner can read, all at once.
-fn write_private(path: &Path, data: &[u8]) -> Result<()> {
+pub(crate) fn write_private(path: &Path, data: &[u8]) -> Result<()> {
     let tmp = path.with_extension("tmp");
     let _ = fs::remove_file(&tmp);
     let mut file = fs::OpenOptions::new()
@@ -107,6 +107,11 @@ impl Identity {
             })),
             removed: Arc::new(watch::Sender::new(0)),
         })
+    }
+
+    /// Where the laptop's key files are.
+    pub(crate) fn dir(&self) -> &Path {
+        &self.dir
     }
 
     /// Starts pairing and returns the one-time code. Only the person at the
