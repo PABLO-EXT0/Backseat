@@ -47,3 +47,5 @@ svg{width:25px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:rou
 .pass{background:#173740;color:#fff3e2;border:3px dashed #f3cf63}.pass b{color:#f3cf63;font-size:56px}
 .padlock{background:#173740;color:#f3cf63}.padlock svg{width:62px}.padlock b{font-size:30px}.padlock .shackle{animation:shut .45s .15s var(--spring) backwards}@keyframes shut{from{transform:translateY(-4px)}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{transition:none!important;animation:none!important}}
+/* the laptop's sound coming in: rings that close on the button */
+.dock [data-k=sound][aria-pressed=true]::before,.dock [data-k=sound][aria-pressed=true]::after{content:"";position:absolute;inset:0;border-radius:15px;border:3px solid #f3cf63;animation:hear 1.4s ease-in infinite;pointer-events:none}.dock [data-k=sound][aria-pressed=true]::after{animation-delay:.7s}@keyframes hear{from{transform:scale(1.28,1.42);opacity:0}to{transform:scale(1);opacity:.9}}

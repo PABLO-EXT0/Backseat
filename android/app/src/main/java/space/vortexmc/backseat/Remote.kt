@@ -32,6 +32,24 @@ object Remote {
     var window: Screen? = null
     var micOn = false
         private set
+    private var soundOn = false
+    @Volatile private var player: Player? = null
+
+    private fun setMic(on: Boolean) {
+        micOn = on
+        player?.call = on
+    }
+
+    private fun setSound(context: Context, on: Boolean) {
+        soundOn = on
+        if (!on) {
+            player?.stop()
+            player = null
+        } else if (player == null) {
+            player = Player(context).also { it.call = micOn }
+        }
+        window?.tell("state", JSONObject().put("sound", on))
+    }
     /*
      * The lock lives here and not in the window: the link can outlive the window. Nothing
      * connects, shows, types or listens while locked.
@@ -158,16 +176,26 @@ object Remote {
             }
 
             override fun mic(on: Boolean) = on {
-                micOn = on
+                setMic(on)
                 window?.tell("state", JSONObject().put("mic", on))
                 if (!on) micEnded(context.applicationContext)
+            }
+
+            override fun sound(on: Boolean) = on { setSound(context.applicationContext, on) }
+
+            override fun heard(samples: ByteArray) {
+                if (mine == generation) player?.push(samples)
+            }
+
+            override fun soundFailed() = on {
+                window?.tell("tip", "No sound from the laptop. Update Backseat on it and try again")
             }
         })
         if (session == null) state("unpaired")
     }
 
     private fun state(link: String, why: String? = null) {
-        window?.tell("state", JSONObject().put("link", link).put("why", why).put("mic", micOn).apply {
+        window?.tell("state", JSONObject().put("link", link).put("why", why).put("mic", micOn).put("sound", soundOn).apply {
             size?.let { put("width", it.first).put("height", it.second) }
         })
     }
@@ -198,8 +226,18 @@ object Remote {
 
     fun sound(samples: ByteArray) = session?.sound(samples)
 
+    /** The laptop's sound on this phone, on or off. */
+    fun speaker(context: Context, on: Boolean) {
+        if (on) {
+            if (!locked) session?.startSound()
+        } else {
+            session?.stopSound()
+            setSound(context.applicationContext, false)
+        }
+    }
+
     fun stopMic(context: Context) {
-        micOn = false
+        setMic(false)
         session?.stopMic()
         MicService.stop(context.applicationContext)
         window?.tell("state", JSONObject().put("mic", false))
@@ -210,6 +248,7 @@ object Remote {
         ready = false
         val open = session != null
         stopMic(context)
+        speaker(context, false)
         if (open) state("off")
         session?.close()
         session = null

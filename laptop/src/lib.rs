@@ -15,6 +15,7 @@ pub mod proto;
 pub mod server;
 pub mod service;
 mod sessions;
+pub mod speaker;
 pub mod tls;
 pub mod wayland;
 pub mod windows;

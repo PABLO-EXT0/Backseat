@@ -1,6 +1,6 @@
 # Backseat
 
-See and control your Linux laptop from your Android phone, and use the phone as the laptop's microphone.
+See and control your Linux laptop from your Android phone, hear the laptop's sound on it, and use it as the laptop's microphone.
 
 - `laptop/`: the laptop side (Rust), for wlroots-style Wayland desktops such as Hyprland and Sway.
 - `android/`: the phone app. `android-link/` is its side of the link, plain Kotlin.

@@ -2,11 +2,11 @@
    the link, the video (drawn by Android under this page, which leaves a hole for it), the mic and the clipboard. */
 const $ = (q, e = document) => e.querySelector(q), TAU = Math.PI * 2, lerp = (a, b, k) => a + (b - a) * k, clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 const ease = (a, b, dt, s = 8) => lerp(a, b, 1 - Math.exp(-dt * s)), LOOKS = {}, buzz = n => N.buzz(n);
-const I = { mic: 'M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5.500 11a6.500 6.500 0 0 0 13 0M12 17.500V21', cam: 'M4 7h9a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1zM15 11l6-3.500v9L15 13', keys: 'M3 7h18v10H3zM7 10.500h.01M11 10.500h.01M15 10.500h.01M8 14h8', read: 'M10.500 4a6.500 6.500 0 1 1 0 13 6.500 6.500 0 0 1 0-13zM15.500 15.500L21 21M8 10.500h5M10.500 8v5', full: 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5', out: 'M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5', x: 'M6 6l12 12M18 6L6 18', finger: 'M7 18c1-2 1.500-4 1.500-6.500a3.500 3.500 0 0 1 7 0c0 3-.5 5.500-1.500 8M12 11.500c0 3.500-.7 6-2 8.500M4.500 14.500c.4-1 .5-2 .5-3a7 7 0 0 1 14 0c0 2 0 3.500-.4 5M6.500 4.500a10 10 0 0 1 11 0' };
+const I = { mic: 'M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5.500 11a6.500 6.500 0 0 0 13 0M12 17.500V21', sound: 'M4 9h4l5-4v14l-5-4H4zM16.500 9a4.500 4.500 0 0 1 0 6M19 6.500a8 8 0 0 1 0 11', keys: 'M3 7h18v10H3zM7 10.500h.01M11 10.500h.01M15 10.500h.01M8 14h8', read: 'M10.500 4a6.500 6.500 0 1 1 0 13 6.500 6.500 0 0 1 0-13zM15.500 15.500L21 21M8 10.500h5M10.500 8v5', full: 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5', out: 'M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5', x: 'M6 6l12 12M18 6L6 18', finger: 'M7 18c1-2 1.500-4 1.500-6.500a3.500 3.500 0 0 1 7 0c0 3-.5 5.500-1.500 8M12 11.500c0 3.500-.7 6-2 8.500M4.500 14.500c.4-1 .5-2 .5-3a7 7 0 0 1 14 0c0 2 0 3.500-.4 5M6.500 4.500a10 10 0 0 1 11 0' };
 const icon = k => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${I[k]}"/></svg>`;
 const N = window.Native, D = { w: 800, h: 500 }, laptop = { w: 1920, h: 1200 }; // D is the laptop's screen in drawing units
 const cur = { x: 400, y: 250 }, pend = { dx: 0, dy: 0, sx: 0, sy: 0 };
-const st = { heard: 0, link: 'off', name: '', clip: '', why: '', ime: 0, imeSeen: false, delay: 0, hold: 0, holding: false, mic: false, cam: false, level: 0, away: false, kb: false, read: false, full: false, wheel: 'ws', page: 0, tx: .5, ty: .55, touch: false, tapT: 9, t: 0, joined: 9, joinT: 0 };
+const st = { heard: 0, link: 'off', name: '', clip: '', why: '', ime: 0, imeSeen: false, delay: 0, hold: 0, holding: false, mic: false, sound: false, level: 0, away: false, kb: false, read: false, full: false, wheel: 'ws', page: 0, tx: .5, ty: .55, touch: false, tapT: 9, t: 0, joined: 9, joinT: 0 };
 const mods = { Super: 0, Ctrl: 0, Alt: 0, Shift: 0 }; // 0 up, 1 for the next key, 2 held
 const view = { z: 1, x: 0, y: 0 }, V = { x: 0, y: 0, w: 1, h: 1 }; // V is the window on the laptop's picture
 let look = null, root, cv, c, W = 390, H = 800, L = false, R = {}, tipT = 0, drum = 0, notch = 0, drumV = 0, box = '', placed = '';
@@ -50,19 +50,19 @@ function sync() {
   $('.st span', root).textContent = on ? (slow ? `${st.delay} ms behind` : `straight to ${st.name || 'the laptop'}`) : st.link === 'join' ? 'opening your laptop' : st.link === 'lost' ? 'link lost, trying again' : st.link === 'unpaired' ? 'not paired yet' : 'your laptop, from here';
   $('.open', root).hidden = !(st.link === 'off' || st.link === 'join'); $('.bye', root).hidden = !(on || st.link === 'lost' || st.link === 'join'); $('.pair', root).hidden = st.link !== 'unpaired';
   for (const q of ['.pad', '.scr', '.keys', '.wheel', '.dock']) $(q, root).toggleAttribute('inert', !on); $('.drawer', root).toggleAttribute('inert', !st.kb);
-  for (const b of root.querySelectorAll('[data-k]')) { const k = b.dataset.k, p = k === 'keys' ? st.kb : k === 'full' ? L : !!st[k]; b.setAttribute('aria-pressed', p); if (k === 'full') b.innerHTML = icon(L ? 'out' : 'full') + `<em>${L ? 'Leave' : 'Full'}</em>`; if (k === 'mic') $('em', b).textContent = st.mic ? 'Mic is on' : 'Mic'; }
+  for (const b of root.querySelectorAll('[data-k]')) { const k = b.dataset.k, p = k === 'keys' ? st.kb : k === 'full' ? L : !!st[k]; b.setAttribute('aria-pressed', p); if (k === 'full') b.innerHTML = icon(L ? 'out' : 'full') + `<em>${L ? 'Leave' : 'Full'}</em>`; if (k === 'mic') $('em', b).textContent = st.mic ? 'Mic is on' : 'Mic'; if (k === 'sound') $('em', b).textContent = st.sound ? 'Sound on' : 'Sound'; }
   $('.clip', root).textContent = st.clip || 'the last thing copied there';
   modsUp(); wheelText(); FX.sync();
 }
 function modsUp() { for (const b of root.querySelectorAll('[data-m]')) { b.dataset.on = mods[b.dataset.m]; b.setAttribute('aria-pressed', !!mods[b.dataset.m]); } root.classList.toggle('caps', !!mods.Shift); }
 function wheelText() { $('.wheel b', root).textContent = st.wheel === 'ws' ? '⇅' : '↕'; $('.wheel small', root).textContent = st.wheel === 'ws' ? 'Work\nspace' : 'Scroll'; }
 /* lets go of everything: used when the link drops or closes */
-function drop() { for (const m in mods) mods[m] = 0; heldSent = 0; pend.dx = pend.dy = pend.sx = pend.sy = 0; Object.assign(st, { read: false, mic: false, clip: '' }); if (st.kb) keyboard(false); }
+function drop() { for (const m in mods) mods[m] = 0; heldSent = 0; pend.dx = pend.dy = pend.sx = pend.sy = 0; Object.assign(st, { read: false, mic: false, sound: false, clip: '' }); if (st.kb) keyboard(false); }
 function keyboard(open) { st.kb = open; st.imeSeen = false; if (!open) { st.ime = 0; $('#paste', root).blur(); } N.keyboard(open); FX.keyboard(open); }
 function bye() { drop(); st.full = false; N.full(false); N.close(); }
 function press(k) {
   if (k === 'mic') { buzz(15); N.mic(!st.mic); return; }
-  if (k === 'cam') return tip('The camera isn’t ready yet');
+  if (k === 'sound') { buzz(15); if (!st.sound) tip('The laptop’s sound is coming to this phone'); N.sound(!st.sound); return; }
   if (k === 'keys') { keyboard(!st.kb); size(); return; }
   if (k === 'full') { st.full = !st.full; st.read = false; N.full(st.full); }
   if (k === 'read') { st.read = !st.read; if (st.read) { size(); glide(() => zoomWindow(null)); send({ t: 'window_at' }); return; } }
@@ -127,7 +127,7 @@ const PAGES = [
   `<button type="button" data-a="play">Play, pause</button><button type="button" data-a="vd">Quieter</button><button type="button" data-a="vu">Louder</button><button type="button" data-a="lock">Lock laptop</button>`];
 function mount(name, host) {
   look = LOOKS[name]; root = document.createElement('div'); root.className = 'look ' + name;
-  root.innerHTML = `<canvas aria-hidden="true"></canvas><div class="st" role="status"><b></b><span></span></div><button type="button" class="bye">Close</button><div class="pad" tabindex="0" role="application" aria-label="Touchpad. Drag to move the pointer, tap to click"></div><div class="scr" tabindex="0" role="application" aria-label="Laptop screen. Tap to click, hold for right click, pinch to zoom"></div><button type="button" class="open" aria-label="Open the laptop">${icon('finger')}<span>${look.hint}</span></button><div class="wheel" tabindex="0" role="slider" aria-label="Wheel. Turn it to change workspace, tap it to scroll instead" aria-valuemin="1" aria-valuemax="5" aria-valuenow="1"><i></i><div><b></b><small></small></div></div><div class="keys">${MAIN}</div><div class="dock">${[['cam', 'Camera'], ['read', 'Read'], ['mic', 'Mic'], ['keys', 'Keyboard'], ['full', 'Full']].map(([k, n]) => `<button type="button" data-k="${k}">${icon(k)}<em>${n}</em></button>`).join('')}</div><section class="drawer" aria-label="Keyboard"><div class="pages">${PAGES.map((p, i) => `<div class="p${i}">${p}</div>`).join('')}</div><nav><i class="pill"></i>${['Keys', 'Copy and paste', 'F keys', 'Laptop'].map((n, i) => `<button type="button" data-p="${i}">${n}</button>`).join('')}<button type="button" data-k="keys" aria-label="Close keyboard">${icon('x')}</button></nav></section><div class="pair" hidden><h2>Pair with your laptop</h2><p>On the laptop, open Backseat and press <b>Pair a phone</b>. The code works for two minutes.</p><button type="button" data-pair="scan">Scan the code</button><button type="button" data-pair="paste">Paste the link I copied</button></div><div class="tip" role="status"></div>`;
+  root.innerHTML = `<canvas aria-hidden="true"></canvas><div class="st" role="status"><b></b><span></span></div><button type="button" class="bye">Close</button><div class="pad" tabindex="0" role="application" aria-label="Touchpad. Drag to move the pointer, tap to click"></div><div class="scr" tabindex="0" role="application" aria-label="Laptop screen. Tap to click, hold for right click, pinch to zoom"></div><button type="button" class="open" aria-label="Open the laptop">${icon('finger')}<span>${look.hint}</span></button><div class="wheel" tabindex="0" role="slider" aria-label="Wheel. Turn it to change workspace, tap it to scroll instead" aria-valuemin="1" aria-valuemax="5" aria-valuenow="1"><i></i><div><b></b><small></small></div></div><div class="keys">${MAIN}</div><div class="dock">${[['sound', 'Sound'], ['read', 'Read'], ['mic', 'Mic'], ['keys', 'Keyboard'], ['full', 'Full']].map(([k, n]) => `<button type="button" data-k="${k}">${icon(k)}<em>${n}</em></button>`).join('')}</div><section class="drawer" aria-label="Keyboard"><div class="pages">${PAGES.map((p, i) => `<div class="p${i}">${p}</div>`).join('')}</div><nav><i class="pill"></i>${['Keys', 'Copy and paste', 'F keys', 'Laptop'].map((n, i) => `<button type="button" data-p="${i}">${n}</button>`).join('')}<button type="button" data-k="keys" aria-label="Close keyboard">${icon('x')}</button></nav></section><div class="pair" hidden><h2>Pair with your laptop</h2><p>On the laptop, open Backseat and press <b>Pair a phone</b>. The code works for two minutes.</p><button type="button" data-pair="scan">Scan the code</button><button type="button" data-pair="paste">Paste the link I copied</button></div><div class="tip" role="status"></div>`;
   host.replaceChildren(root); cv = $('canvas', root); c = cv.getContext('2d'); touchpad($('.pad', root)); glass($('.scr', root)); wheel($('.wheel', root)); $('.bye', root).onclick = bye;
   // One tap: the ring runs round by itself and the phone asks for the fingerprint.
   $('.open', root).onclick = () => { if (st.link === 'off') st.holding = true; };
@@ -174,10 +174,10 @@ function picture(t) {
 /* ---- what the app tells the page ---- */
 window.BS = {
   state(m) {
-    const was = st.link, mic = st.mic; if (m.width) { laptop.w = m.width; laptop.h = m.height; D.h = D.w * m.height / m.width; }
-    if (m.link !== undefined) st.link = m.link; if (m.mic !== undefined) st.mic = m.mic;
+    const was = st.link, mic = st.mic, sound = st.sound; if (m.width) { laptop.w = m.width; laptop.h = m.height; D.h = D.w * m.height / m.width; }
+    if (m.link !== undefined) st.link = m.link; if (m.mic !== undefined) st.mic = m.mic; if (m.sound !== undefined) st.sound = m.sound;
     if (st.link !== was) { if (st.link === 'join') st.joinT = 0; if (st.link === 'on') { st.joined = 0; heldSent = 0; holdMods(); buzz(25); } if (was === 'on') drop(); if (st.link === 'off' || st.link === 'unpaired') { if (st.full) { st.full = false; N.full(false); } } }
-    size(); if (st.link !== was) FX.link(was, st.link); if (st.mic !== mic) FX.mic(st.mic); if (m.why) tip(m.why, st.link !== 'on' && was !== 'unpaired');
+    size(); if (st.link !== was) FX.link(was, st.link); if (st.mic !== mic) FX.mic(st.mic); if (st.sound !== sound) FX.sound(st.sound); if (m.why) tip(m.why, st.link !== 'on' && was !== 'unpaired');
   },
   delay(ms) { st.delay = ms; sync(); },
   ime(h) { if (!st.kb) return; if (h > 0) st.imeSeen = true; else if (st.imeSeen) { keyboard(false); size(); return; } st.ime = h; size(); if (h > 0) follow(); },

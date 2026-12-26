@@ -18,7 +18,9 @@ that wrote the code. **An independent review is still needed before any release.
   they held is let go. The phone drops the link rather than lose a release.
 - Text from the network is escaped and rate-limited before it is logged.
 - Stopping the server, or starting it after it was killed, puts the laptop's
-  default microphone back.
+  default microphone back, and the same for the speakers.
+- While a paired phone plays the sound, everything the laptop plays goes to it
+  and the laptop is silent. A notification says so.
 
 ## The laptop window
 - It loads only its own files, under a strict content policy, and has only its
@@ -42,7 +44,7 @@ that wrote the code. **An independent review is still needed before any release.
 
 ## Rules for the app
 - Ask for the fingerprint after 5 minutes away. While locked, close the whole
-  `Session`, so no clipboard arrives and no mic runs.
+  `Session`, so no clipboard or sound arrives and no mic runs.
 - Make the phone's key in the Android Keystore, not exportable. Keep pairing
   data out of backups.
 - Stop the mic when the app leaves the screen, or show a lasting notification.

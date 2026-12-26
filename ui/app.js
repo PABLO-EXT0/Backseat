@@ -20,6 +20,7 @@ function status(o) {
   if (!c.length) return 'Ready for your phone';
   const name = c[0].name;
   if (c.some(x => x.role === 'mic')) return `${name} is connected, its mic is on`;
+  if (c.some(x => x.role === 'sound')) return `${name} is connected, the sound plays there`;
   return `${name} is using this laptop`;
 }
 

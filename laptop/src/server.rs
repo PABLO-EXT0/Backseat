@@ -14,7 +14,7 @@ use tokio::time::timeout;
 use tokio_rustls::TlsAcceptor;
 use tokio_rustls::server::TlsStream;
 
-use crate::desktop::{Desktop, Input};
+use crate::desktop::{Desktop, Frame, Input, Speaker};
 use crate::identity::{Admit, Identity, fingerprint};
 use crate::log::log;
 use crate::proto::{self, Msg, Role};
@@ -41,6 +41,9 @@ pub struct Server {
     /// One microphone at a time, and the newest connection gets it.
     mic_slot: Arc<Mutex<()>>,
     mic_turn: Arc<watch::Sender<u64>>,
+    /// The same for who plays the laptop's sound.
+    sound_slot: Arc<Mutex<()>>,
+    sound_turn: Arc<watch::Sender<u64>>,
     closing: Arc<watch::Sender<bool>>,
     name: String,
 }
@@ -56,6 +59,8 @@ impl Server {
             sessions: Sessions::default(),
             mic_slot: Arc::default(),
             mic_turn: Arc::new(watch::Sender::new(0)),
+            sound_slot: Arc::default(),
+            sound_turn: Arc::new(watch::Sender::new(0)),
             closing: Arc::new(watch::Sender::new(false)),
             name,
         })
@@ -121,13 +126,14 @@ impl Server {
             Role::Screen => self
                 .desktop
                 .notice(&format!("{name} is watching the screen")),
-            Role::Mic => {}
+            Role::Mic | Role::Sound => {}
         }
         let session = async {
             match role {
                 Role::Control => self.control(stream).await,
                 Role::Mic => self.mic(stream, &name).await,
                 Role::Screen => self.screen(stream).await,
+                Role::Sound => self.sound(stream, &name).await,
             }
         };
         let removed = async {
@@ -147,7 +153,7 @@ impl Server {
             Role::Screen => self
                 .desktop
                 .notice(&format!("{name} stopped watching the screen")),
-            Role::Mic => {}
+            Role::Mic | Role::Sound => {}
         }
         result
     }
@@ -335,53 +341,97 @@ impl Server {
     where
         S: AsyncRead + AsyncWrite + Unpin,
     {
-        let mut screen = self.desktop.screen()?;
-        let (mut reader, mut writer) = split(stream);
+        let screen = self.desktop.screen()?;
+        let (reader, mut writer) = split(stream);
         let size = Msg::Screen {
             width: screen.width,
             height: screen.height,
         };
         proto::write_msg(&mut writer, &size).await?;
-        let (pings, mut pinged) = mpsc::channel(4);
-        let video = async {
-            loop {
-                tokio::select! {
-                    frame = screen.frames.recv() => {
-                        let Some(frame) = frame else { break };
-                        let mut body = Vec::with_capacity(frame.data.len() + 1);
-                        body.push(u8::from(frame.key));
-                        body.extend_from_slice(&frame.data);
-                        timeout(SEND_WITHIN, proto::write_frame(&mut writer, proto::KIND_VIDEO, &body))
-                            .await
-                            .context("the phone stopped taking the picture")??;
-                    }
-                    // A still screen sends no frames; this shows the link is alive.
-                    Some(id) = pinged.recv() => {
-                        timeout(SEND_WITHIN, proto::write_msg(&mut writer, &Msg::Pong { id })).await??;
-                    }
+        let body = |frame: Frame| {
+            let mut body = Vec::with_capacity(frame.data.len() + 1);
+            body.push(u8::from(frame.key));
+            body.extend_from_slice(&frame.data);
+            body
+        };
+        send_live(reader, writer, screen.frames, proto::KIND_VIDEO, body).await
+    }
+
+    async fn sound<S>(&self, stream: TlsStream<S>, name: &str) -> Result<()>
+    where
+        S: AsyncRead + AsyncWrite + Unpin,
+    {
+        let mut turn = 0;
+        self.sound_turn.send_modify(|n| {
+            *n += 1;
+            turn = *n;
+        });
+        let mut newer = self.sound_turn.subscribe();
+        let _slot = self.sound_slot.lock().await;
+        if *newer.borrow_and_update() != turn {
+            return Ok(());
+        }
+        let Speaker { sound, device } = self.desktop.speaker()?;
+        self.desktop
+            .notice(&format!("The sound now plays on {name}"));
+        let (reader, writer) = split(stream);
+        let result = tokio::select! {
+            result = send_live(reader, writer, sound, proto::KIND_AUDIO, |piece| piece) => result,
+            _ = newer.changed() => Ok(()),
+        };
+        drop(device);
+        self.desktop.notice("The sound is back on this laptop");
+        result
+    }
+}
+
+/// Sends what arrives as it comes, to a phone that only pings on this
+/// connection. Without the pings it is gone, even if nothing said so, and the
+/// source is dropped.
+async fn send_live<S, T>(
+    mut reader: ReadHalf<TlsStream<S>>,
+    mut writer: WriteHalf<TlsStream<S>>,
+    mut source: mpsc::Receiver<T>,
+    kind: u8,
+    body: impl Fn(T) -> Vec<u8>,
+) -> Result<()>
+where
+    S: AsyncRead + AsyncWrite + Unpin,
+{
+    let (pings, mut pinged) = mpsc::channel(4);
+    let out = async {
+        loop {
+            tokio::select! {
+                piece = source.recv() => {
+                    let Some(piece) = piece else { break };
+                    timeout(SEND_WITHIN, proto::write_frame(&mut writer, kind, &body(piece)))
+                        .await
+                        .context("the phone stopped taking it")??;
+                }
+                // A still screen or a quiet laptop sends nothing; this shows the link is alive.
+                Some(id) = pinged.recv() => {
+                    timeout(SEND_WITHIN, proto::write_msg(&mut writer, &Msg::Pong { id })).await??;
                 }
             }
-            anyhow::Ok(())
-        };
-        // The phone only pings here. Without that it is gone, even if nothing
-        // said so, and capturing stops.
-        let gone = async {
-            while let Ok(Ok((kind, body))) = timeout(
-                QUIET_LIMIT,
-                proto::read_frame(&mut reader, proto::MAX_HELLO),
-            )
-            .await
-            {
-                let Ok(Msg::Ping { id }) = proto::parse(kind, &body) else {
-                    break;
-                };
-                let _ = pings.try_send(id);
-            }
-        };
-        tokio::select! {
-            result = video => result,
-            () = gone => Ok(()),
         }
+        anyhow::Ok(())
+    };
+    let gone = async {
+        while let Ok(Ok((kind, body))) = timeout(
+            QUIET_LIMIT,
+            proto::read_frame(&mut reader, proto::MAX_HELLO),
+        )
+        .await
+        {
+            let Ok(Msg::Ping { id }) = proto::parse(kind, &body) else {
+                break;
+            };
+            let _ = pings.try_send(id);
+        }
+    };
+    tokio::select! {
+        result = out => result,
+        () = gone => Ok(()),
     }
 }
 

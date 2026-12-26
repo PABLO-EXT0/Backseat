@@ -20,7 +20,17 @@ pub const NODE: &str = "phone_remote_mic";
 const RATE: u32 = 48_000;
 /// Sound waiting longer than this is dropped, to keep the delay short.
 const MAX_WAITING: usize = RATE as usize * 2 / 5;
-const DEFAULT_KEY: &str = "default.configured.audio.source";
+const MIC: Takeover = Takeover {
+    key: "default.configured.audio.source",
+    node: NODE,
+};
+
+/// One of the sound server's defaults, and the node of ours that takes it over.
+#[derive(Clone, Copy)]
+pub(crate) struct Takeover {
+    pub key: &'static str,
+    pub node: &'static str,
+}
 
 type Ring = Arc<Mutex<VecDeque<u8>>>;
 
@@ -35,15 +45,19 @@ pub struct VirtualMic {
 
 /// Puts back the default that a killed run left pointing at the phone.
 pub fn recover(saved: &Path) {
+    recover_default(MIC, saved);
+}
+
+pub(crate) fn recover_default(which: Takeover, saved: &Path) {
     let Ok(old) = std::fs::read_to_string(saved) else {
         return;
     };
-    match restore_default((!old.is_empty()).then_some(old.as_str())) {
+    match restore_default(which, (!old.is_empty()).then_some(old.as_str())) {
         Ok(()) => {
             let _ = std::fs::remove_file(saved);
         }
         Err(e) => log(&format!(
-            "mic: could not restore the default microphone: {e:#}"
+            "sound: could not restore the default device: {e:#}"
         )),
     }
 }
@@ -69,7 +83,7 @@ impl VirtualMic {
             old_default: None,
             saved: saved.into(),
         };
-        match make_default(saved) {
+        match make_default(MIC, saved) {
             Ok(old) => mic.old_default = Some(old),
             // The microphone still works; it only has to be picked by hand.
             Err(e) => log(&format!("mic: could not make it the default: {e:#}")),
@@ -90,12 +104,12 @@ impl crate::desktop::Mic for VirtualMic {
 impl Drop for VirtualMic {
     fn drop(&mut self) {
         if let Some(old) = self.old_default.take() {
-            match restore_default(old.as_deref()) {
+            match restore_default(MIC, old.as_deref()) {
                 Ok(()) => {
                     let _ = std::fs::remove_file(&self.saved);
                 }
                 Err(e) => log(&format!(
-                    "mic: could not restore the default microphone: {e:#}"
+                    "sound: could not restore the default device: {e:#}"
                 )),
             }
         }
@@ -116,34 +130,36 @@ fn metadata(args: &[&str]) -> Result<String> {
 }
 
 /// The value in a line like `update: id:0 key:'k' value:'{ "name": "x" }' type:'..'`.
-fn value_of(listing: &str) -> Option<String> {
-    let line = listing.lines().find(|l| l.contains(DEFAULT_KEY))?;
+fn value_of(listing: &str, key: &str) -> Option<String> {
+    let line = listing.lines().find(|l| l.contains(key))?;
     let rest = line.split_once("value:'")?.1;
     Some(rest.rsplit_once("' type:")?.0.to_string())
 }
 
 /// Returns what was configured before.
-fn make_default(saved: &Path) -> Result<Option<String>> {
-    let old = value_of(&metadata(&["0", DEFAULT_KEY])?).filter(|v| !v.contains(NODE));
+pub(crate) fn make_default(which: Takeover, saved: &Path) -> Result<Option<String>> {
+    let Takeover { key, node } = which;
+    let old = value_of(&metadata(&["0", key])?, key).filter(|v| !v.contains(node));
     // Written first, so there is no moment a kill could lose it.
     std::fs::write(saved, old.as_deref().unwrap_or_default())?;
     metadata(&[
         "0",
-        DEFAULT_KEY,
-        &format!("{{ \"name\": \"{NODE}\" }}"),
+        key,
+        &format!("{{ \"name\": \"{node}\" }}"),
         "Spa:String:JSON",
     ])?;
     Ok(old)
 }
 
-fn restore_default(old: Option<&str>) -> Result<()> {
-    // If the person picked another microphone meanwhile, their choice stays.
-    if !value_of(&metadata(&["0", DEFAULT_KEY])?).is_some_and(|v| v.contains(NODE)) {
+pub(crate) fn restore_default(which: Takeover, old: Option<&str>) -> Result<()> {
+    let Takeover { key, node } = which;
+    // If the person picked another device meanwhile, their choice stays.
+    if !value_of(&metadata(&["0", key])?, key).is_some_and(|v| v.contains(node)) {
         return Ok(());
     }
     match old {
-        Some(value) => metadata(&["0", DEFAULT_KEY, value, "Spa:String:JSON"])?,
-        None => metadata(&["-d", "0", DEFAULT_KEY])?,
+        Some(value) => metadata(&["0", key, value, "Spa:String:JSON"])?,
+        None => metadata(&["-d", "0", key])?,
     };
     Ok(())
 }
@@ -236,9 +252,12 @@ mod tests {
     fn reads_the_configured_default() {
         let listing = "Found \"default\" metadata 35\nupdate: id:0 key:'default.configured.audio.source' value:'{ \"name\": \"usb\" }' type:'Spa:String:JSON'\n";
         assert_eq!(
-            super::value_of(listing).as_deref(),
+            super::value_of(listing, super::MIC.key).as_deref(),
             Some("{ \"name\": \"usb\" }")
         );
-        assert_eq!(super::value_of("Found \"default\" metadata 35\n"), None);
+        assert_eq!(
+            super::value_of("Found \"default\" metadata 35\n", super::MIC.key),
+            None
+        );
     }
 }
