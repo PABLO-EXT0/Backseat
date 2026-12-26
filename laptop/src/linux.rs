@@ -113,8 +113,8 @@ impl Desktop for Linux {
         }
     }
 
-    fn screen(&self) -> Result<Screen> {
-        capture::start()
+    fn screen(&self, away: bool) -> Result<Screen> {
+        capture::start(away)
     }
 
     fn speaker(&self) -> Result<Speaker> {

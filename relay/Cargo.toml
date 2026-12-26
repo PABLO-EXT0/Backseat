@@ -1,0 +1,15 @@
+[package]
+name = "backseat-relay"
+version = "0.1.0"
+edition = "2024"
+
+# Kept small and pure Rust, so it builds statically with musl for any server.
+[dependencies]
+getrandom = "0.4.4"
+hmac = "0.13.0"
+sha2 = "0.11.3"
+subtle = "2.6.1"
+tokio = { version = "1.55.0", features = ["rt-multi-thread", "net", "io-util", "sync", "time", "macros"] }
+
+[dev-dependencies]
+tokio = { version = "1.55.0", features = ["test-util"] }

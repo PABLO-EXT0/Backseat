@@ -1,5 +1,5 @@
 //! One phone connection, over any byte stream. The home network gives it a TCP
-//! socket; a relay link would give it a stream it dialled out.
+//! socket; the relay link ([`crate::relay`]) gives it one it dialled out.
 
 use std::collections::HashSet;
 use std::net::IpAddr;
@@ -18,6 +18,7 @@ use crate::desktop::{Desktop, Frame, Input, Speaker};
 use crate::identity::{Admit, Identity, fingerprint};
 use crate::log::log;
 use crate::proto::{self, Msg, Role};
+use crate::relay;
 use crate::sessions::{Sessions, Strangers};
 use crate::tls;
 
@@ -46,6 +47,10 @@ pub struct Server {
     sound_turn: Arc<watch::Sender<u64>>,
     closing: Arc<watch::Sender<bool>>,
     name: String,
+    relay: Arc<watch::Sender<Option<relay::Config>>>,
+    /// Set for connections that come through the relay. Changes when the relay
+    /// they came through is no longer the one set up.
+    away: Option<watch::Receiver<Option<relay::Config>>>,
 }
 
 impl Server {
@@ -63,7 +68,34 @@ impl Server {
             sound_turn: Arc::new(watch::Sender::new(0)),
             closing: Arc::new(watch::Sender::new(false)),
             name,
+            relay: Arc::new(watch::Sender::new(None)),
+            away: None,
         })
+    }
+
+    /// Sets or forgets the relay. Connections through another one end.
+    pub fn set_relay(&self, config: Option<relay::Config>) {
+        self.relay.send_if_modified(|old| {
+            let changed = *old != config;
+            *old = config;
+            changed
+        });
+    }
+
+    pub fn relay(&self) -> Option<relay::Config> {
+        self.relay.borrow().clone()
+    }
+
+    pub(crate) fn relay_changes(&self) -> watch::Receiver<Option<relay::Config>> {
+        self.relay.subscribe()
+    }
+
+    /// The same server, for a connection that comes through the relay.
+    pub fn relayed(&self) -> Self {
+        Self {
+            away: Some(self.relay.subscribe()),
+            ..self.clone()
+        }
     }
 
     /// What is connected now: the phone's name and what the connection is for.
@@ -143,8 +175,18 @@ impl Server {
                 }
             }
         };
+        let mut away = self.away.clone();
+        let relay_gone = async {
+            match &mut away {
+                Some(changes) => {
+                    let _ = changes.changed().await;
+                }
+                None => std::future::pending().await,
+            }
+        };
         let result = tokio::select! {
             result = session => result,
+            () = relay_gone => Ok(()),
             () = removed => Ok(()),
             _ = closing.wait_for(|closing| *closing) => Ok(()),
         };
@@ -214,10 +256,13 @@ impl Server {
         Ok((stream, role, phone))
     }
 
-    async fn control<S>(&self, stream: TlsStream<S>) -> Result<()>
+    async fn control<S>(&self, mut stream: TlsStream<S>) -> Result<()>
     where
         S: AsyncRead + AsyncWrite + Unpin + Send + 'static,
     {
+        // So a phone paired before the relay was set up learns of it at home.
+        let relay = relay::message(self.relay().as_ref());
+        timeout(SEND_WITHIN, proto::write_msg(&mut stream, &relay)).await??;
         let (reader, writer) = split(stream);
         let (send, outgoing) = mpsc::channel(32);
         let mut input = Held(self.desktop.input()?);
@@ -341,7 +386,7 @@ impl Server {
     where
         S: AsyncRead + AsyncWrite + Unpin,
     {
-        let screen = self.desktop.screen()?;
+        let screen = self.desktop.screen(self.away.is_some())?;
         let (reader, mut writer) = split(stream);
         let size = Msg::Screen {
             width: screen.width,

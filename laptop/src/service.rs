@@ -17,6 +17,7 @@ use crate::identity::Identity;
 use crate::linux::Linux;
 use crate::local;
 use crate::log::log;
+use crate::relay;
 use crate::server::Server;
 
 /// Not 47800: Boxcar listens there.
@@ -213,6 +214,12 @@ async fn serve(identity: Identity, data: &Path, version: &str) -> Result<Own> {
         Arc::new(Linux::new(data)?),
         name.trim().into(),
     )?;
+    // A damaged file must not stop the laptop working at home.
+    match relay::Config::load(data) {
+        Ok(config) => server.set_relay(config),
+        Err(e) => log(&format!("{e:#}")),
+    }
+    tokio::spawn(relay::run(server.clone()));
     let at = std::env::var("PHONE_REMOTE_LISTEN").unwrap_or_else(|_| "0.0.0.0".into());
     let listener = TcpListener::bind((at.as_str(), port()?)).await?;
     let listening = server.clone();

@@ -1,3 +1,3 @@
 [workspace]
-members = ["laptop", "src-tauri"]
+members = ["laptop", "relay", "src-tauri"]
 resolver = "2"

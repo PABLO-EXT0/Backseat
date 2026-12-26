@@ -40,7 +40,33 @@ that wrote the code. **An independent review is still needed before any release.
 - While connected, everything copied on the laptop goes to the phone, except
   what a password manager marks as secret. Not all of them do.
 - The phone app's part is not built: see "Rules for the app".
-- The relay is not built, so it is not reviewed.
+- The relay is new and, like the rest, has had no independent review.
+- A removed phone still has the relay key: it can reach the relay and make the
+  laptop dial, though the laptop refuses it. To shut it out there too, make a new
+  relay key for the laptop and the server; the other phones learn it at home.
+- The QR code holds the relay address and the phone's relay key, so a photo of it
+  taken within its 2 minutes can now be used from anywhere.
+- The relay's own lines are not encrypted. Someone on the path, or on the server,
+  can see who connects when and how much, and can cut or take over connections.
+  They cannot read or change what is inside.
+- Someone with many addresses can fill the relay and keep the phone out.
+
+## The relay
+It pipes bytes. The phone's TLS runs end to end with the laptop, with the same
+pinned certificates as at home, so the relay and its server cannot see the
+screen, keys, clipboard or sound, and cannot act as either side. A stolen relay
+key lets someone reach the laptop as any stranger on the home network could:
+pairing is still needed.
+
+- Each connection proves a key over a fresh nonce; keys are never sent over it.
+  The server holds the laptop's key, the phone only one made from it.
+- Limits on unproven, waiting and open connections, and on time to authenticate
+  and idle time. It logs no addresses and no keys.
+- The relay key is in `relay.json` (owner only) on the laptop and in the key file
+  on the server, which should be readable only by the user the relay runs as.
+  Run it as a user of its own, never root.
+- Turning the relay off or changing it on the laptop ends the connections that
+  came through it.
 
 ## Rules for the app
 - Ask for the fingerprint after 5 minutes away. While locked, close the whole
