@@ -364,7 +364,8 @@ fn unit_text(program: &Path) -> Result<String> {
     // Only an AppImage and the built app take `--service`; both are this program.
     Ok(format!(
         "[Unit]\nDescription=Backseat: see and control this laptop from your phone\n\n\
-         [Service]\nExecStart={} --service\nStandardInput=null\nRestart=always\nRestartSec=3\n\n\
+         [Service]\n\
+         Environment=APPIMAGELAUNCHER_DISABLE=true\nExecStart={} --service\nStandardInput=null\nRestart=always\nRestartSec=3\n\n\
          [Install]\nWantedBy=default.target\n",
         quoted(program)?
     ))
