@@ -2,7 +2,9 @@
 //! in the background. With `--service` it is that background part.
 
 mod away;
+mod login;
 mod setup;
+mod tray;
 mod underpass;
 mod update;
 mod window;
@@ -16,12 +18,24 @@ const VERSION: &str = env!("CARGO_PKG_VERSION");
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let result = match args.first().map(String::as_str) {
-        Some("--service") => service::run(VERSION, || setup::Places::here().forget()),
+        Some("--service") => service::run(VERSION, login::open_window, || {
+            setup::Places::here().forget()
+        }),
         // For an installer such as Orbit: set up without showing a window.
         Some("--setup") => setup::Places::here().install(VERSION),
         Some("pair" | "list" | "status" | "remove") => ask(&args.join(" ")),
+        // Starts with the window out of sight.
+        Some("--tray") => {
+            window::run(window::Start::Tray);
+            Ok(())
+        }
+        // What the background part asks for when you log in.
+        Some("--login") => {
+            window::run(window::Start::Login);
+            Ok(())
+        }
         _ => {
-            window::run();
+            window::run(window::Start::Open);
             Ok(())
         }
     };
