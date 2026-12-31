@@ -1,6 +1,6 @@
 //! What the server needs from the laptop, so it can be tested without one.
 
-use anyhow::Result;
+use anyhow::{Result, bail};
 use tokio::sync::{broadcast, mpsc};
 
 use crate::proto::{Action, Button};
@@ -66,4 +66,13 @@ pub trait Desktop: Send + Sync + 'static {
     /// Text copied on the laptop.
     fn clipboard(&self) -> broadcast::Receiver<String>;
     fn action(&self, action: Action) -> Result<()>;
+    /// Whether this is the login screen, with nobody logged in.
+    fn locked(&self) -> bool {
+        false
+    }
+    /// Types the password into the login screen. An error says why not, in
+    /// words for the person.
+    fn unlock(&self, _password: &str) -> Result<()> {
+        bail!("Someone is already logged in.")
+    }
 }

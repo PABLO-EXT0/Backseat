@@ -1,0 +1,10 @@
+[package]
+name = "backseat-unlock"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-only"
+
+# Runs as root, so it is kept small: the standard library and one crate for the
+# system calls.
+[dependencies]
+rustix = { version = "1", features = ["fs", "net", "process"] }

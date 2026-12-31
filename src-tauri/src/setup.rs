@@ -193,7 +193,7 @@ impl Places {
         let Some(firewall) = Firewall::active() else {
             return Ok(());
         };
-        as_administrator(&["sh", "-c", &firewall.script()])?;
+        as_administrator(&["sh", "-c", &firewall.script()], None)?;
         write(&self.firewall_note(), firewall.note().as_bytes(), 0o644)
     }
 }
@@ -292,16 +292,26 @@ pub fn install_sound_tools() -> Result<()> {
         "pipewire" if dnf => "pipewire-utils",
         other => other,
     }));
-    as_administrator(&command)
+    as_administrator(&command, None)
 }
 
-fn as_administrator(command: &[&str]) -> Result<()> {
-    let status = host::command("pkexec")
+/// Runs `command` as root, after the desktop has asked for the password.
+/// `input` is what it reads.
+pub(crate) fn as_administrator(command: &[&str], input: Option<&[u8]>) -> Result<()> {
+    let mut child = host::command("pkexec")
         .args(command)
-        .stdin(Stdio::null())
-        .status()
+        .stdin(if input.is_some() {
+            Stdio::piped()
+        } else {
+            Stdio::null()
+        })
+        .spawn()
         .context("could not ask for the password")?;
-    match status.code() {
+    if let (Some(input), Some(mut to)) = (input, child.stdin.take()) {
+        // Fails when the password is not given; the code below says so.
+        let _ = to.write_all(input);
+    }
+    match child.wait()?.code() {
         Some(0) => Ok(()),
         Some(126 | 127) => bail!("the password was not given"),
         _ => bail!("the system refused the change"),

@@ -15,6 +15,10 @@ interface Events {
     fun state(state: State) {}
     /** The laptop said how to reach it from away, or with null that it no longer can be. */
     fun relay(relay: Relay?) {}
+    /** Nobody is logged in: the laptop shows its login screen and takes only the password. */
+    fun loginScreen() {}
+    /** What became of the password: null when it was typed, or why it was not. */
+    fun unlocked(problem: String?) {}
     /** How long the last ping took to come back. */
     fun delay(milliseconds: Long) {}
     fun clipboard(text: String) {}
@@ -126,6 +130,8 @@ class Session(
                         "pong" -> synchronized(sent) { sent.remove(message.getLong("id")) }
                             ?.let { events.delay((System.nanoTime() - it) / 1_000_000) }
                         "relay" -> takeRelay(message)
+                        "locked" -> events.loginScreen()
+                        "unlocked" -> events.unlocked(message.optString("problem").ifEmpty { null })
                         "clipboard" -> events.clipboard(message.getString("text"))
                         "window" -> if (message.getDouble("width") > 0) {
                             events.window(
