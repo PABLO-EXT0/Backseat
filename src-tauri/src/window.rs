@@ -3,10 +3,10 @@
 
 use phone_remote_host::local::{Code, State};
 use serde::Serialize;
-use tauri::{Emitter, Manager};
+use tauri::Emitter;
 
 use crate::setup::{self, Places};
-use crate::{VERSION, away, reply, underpass, update};
+use crate::{VERSION, away, login, reply, tray, underpass, update};
 
 #[derive(Serialize)]
 struct Overview {
@@ -167,15 +167,45 @@ fn encoded(text: &str) -> String {
         .collect()
 }
 
-pub fn run() {
+/// How the app was started.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Start {
+    Open,
+    Tray,
+    Login,
+}
+
+pub fn run(start: Start) {
+    let scratch = start == Start::Login && login::has_scratch();
+    let hidden = start == Start::Tray || (start == Start::Login && !scratch);
+    let mut context = tauri::generate_context!();
+    if scratch {
+        login::hold();
+        for window in &mut context.config_mut().app.windows {
+            window.focus = false;
+        }
+    }
+    if hidden {
+        for window in &mut context.config_mut().app.windows {
+            window.visible = false;
+        }
+    }
     tauri::Builder::default()
-        .plugin(tauri_plugin_single_instance::init(|app, _, _| {
-            if let Some(window) = app.get_webview_window("main") {
-                let _ = window.unminimize();
-                let _ = window.set_focus();
+        .plugin(tauri_plugin_single_instance::init(|app, args, _| {
+            // Opening at login must not pull up a window that is already there.
+            if !args.iter().any(|a| a == "--login" || a == "--tray") {
+                tray::show(app);
             }
         }))
         .plugin(tauri_plugin_updater::Builder::new().build())
+        .setup(move |app| {
+            tray::start(app.handle());
+            if scratch {
+                login::release(app.handle());
+            }
+            Ok(())
+        })
+        .on_window_event(tray::on_window_event)
         .invoke_handler(tauri::generate_handler![
             overview,
             set_up,
@@ -194,6 +224,6 @@ pub fn run() {
             update::update_check,
             update::update_install,
         ])
-        .run(tauri::generate_context!())
+        .run(context)
         .expect("Backseat could not open");
 }

@@ -141,7 +141,7 @@ fn find_desktop() {
     }
 }
 
-fn identity_of(file: &Metadata) -> (u64, u64, i64) {
+pub fn identity_of(file: &Metadata) -> (u64, u64, i64) {
     (file.ino(), file.len(), file.mtime())
 }
 
@@ -188,11 +188,13 @@ async fn file_changed(server: &Server) -> Own {
     }
 }
 
-/// Runs until told to stop. `gone` is called if the app's file was deleted.
-pub fn run(version: &str, gone: fn()) -> Result<()> {
+/// Runs until told to stop. `desktop` is called once the desktop is there, and
+/// `gone` if the app's file was deleted.
+pub fn run(version: &str, desktop: fn(), gone: fn()) -> Result<()> {
     let data = data_dir()?;
     let identity = Identity::load(&data)?;
     find_desktop();
+    std::thread::spawn(desktop);
     let end = tokio::runtime::Builder::new_multi_thread()
         .enable_all()
         .build()?

@@ -8,7 +8,7 @@ use phone_remote_host::{local, service};
 fn main() -> Result<()> {
     let command: Vec<String> = std::env::args().skip(1).collect();
     if command.is_empty() {
-        return service::run(env!("CARGO_PKG_VERSION"), || {});
+        return service::run(env!("CARGO_PKG_VERSION"), || {}, || {});
     }
     let runtime = tokio::runtime::Builder::new_current_thread()
         .enable_all()

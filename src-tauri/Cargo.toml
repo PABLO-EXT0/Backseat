@@ -1,6 +1,6 @@
 [package]
 name = "backseat"
-version = "0.1.7"
+version = "0.1.8"
 edition = "2024"
 license = "GPL-3.0-only"
 
@@ -9,6 +9,8 @@ tauri-build = { version = "2", features = [] }
 
 [dependencies]
 anyhow = "1.0.105"
+# zruntime, so the D-Bus library notifications use keeps its own runtime.
+ksni = { version = "0.4", default-features = false, features = ["zruntime"] }
 phone-remote-host = { path = "../laptop" }
 russh = { version = "0.67", default-features = false, features = ["ring", "flate2", "key-ecdsa", "key-rsa", "kex-ecdh", "kex-dh", "kex-mlkem", "cipher-aes-ctr", "cipher-aes-gcm", "key-encryption", "hash-sha1"] }
 serde = { version = "1.0.230", features = ["derive"] }

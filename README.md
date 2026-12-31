@@ -6,6 +6,8 @@ See and control your Linux laptop from your Android phone, hear the laptop's sou
 - `android/`: the phone app. `android-link/` is its side of the link, plain Kotlin.
 - `relay/`: the small relay for reaching the laptop from away.
 - `src-tauri/`, `ui/`: the laptop app, one AppImage with ffmpeg and the relay inside. It sets itself up.
+  Closing its window keeps it in the tray, and the phone's connection runs in the background either way.
+  On Hyprland it opens in the Scratch workspace when you log in.
 - `scripts/`: fetching that ffmpeg, building the relay and the AppImage. `docs/`: protocol, security and releasing.
 
 ```sh
