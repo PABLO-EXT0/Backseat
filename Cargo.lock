@@ -341,7 +341,7 @@ dependencies = [
 
 [[package]]
 name = "backseat"
-version = "0.1.8"
+version = "0.1.9"
 dependencies = [
  "anyhow",
  "ksni",
@@ -366,6 +366,13 @@ dependencies = [
  "sha2",
  "subtle",
  "tokio",
+]
+
+[[package]]
+name = "backseat-unlock"
+version = "0.1.0"
+dependencies = [
+ "rustix",
 ]
 
 [[package]]

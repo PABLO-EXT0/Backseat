@@ -62,6 +62,17 @@ pub const MOD_CTRL: u8 = 2;
 pub const MOD_ALT: u8 = 4;
 pub const MOD_SUPER: u8 = 8;
 
+/// Text that must not end up in a log.
+#[derive(Clone, PartialEq, Serialize, Deserialize)]
+#[serde(transparent)]
+pub struct Secret(pub String);
+
+impl std::fmt::Debug for Secret {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("(hidden)")
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(tag = "t", rename_all = "snake_case")]
 pub enum Msg {
@@ -145,6 +156,18 @@ pub enum Msg {
         y: f64,
         width: f64,
         height: f64,
+    },
+    /// Nobody is logged in: the laptop shows its login screen. Sent after
+    /// `relay` on a control connection; the only thing to do then is `unlock`.
+    Locked,
+    /// The password for the login screen.
+    Unlock {
+        password: Secret,
+    },
+    /// What became of `unlock`: nothing when it was typed, or why it was not.
+    Unlocked {
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        problem: Option<String>,
     },
     Ping {
         id: u64,

@@ -6,7 +6,7 @@ use serde::Serialize;
 use tauri::Emitter;
 
 use crate::setup::{self, Places};
-use crate::{VERSION, away, login, reply, tray, underpass, update};
+use crate::{VERSION, away, login, reply, tray, underpass, unlock, update};
 
 #[derive(Serialize)]
 struct Overview {
@@ -16,6 +16,7 @@ struct Overview {
     state: Option<State>,
     firewall: Option<&'static str>,
     missing: Vec<&'static str>,
+    unlock: unlock::State,
 }
 
 #[derive(Serialize)]
@@ -48,6 +49,7 @@ async fn overview() -> Result<Overview, String> {
                 .and_then(|r| serde_json::from_str(&r).ok()),
             firewall: places.firewall().map(setup::Firewall::name),
             missing: setup::missing_sound_tools(),
+            unlock: unlock::state(),
         })
     })
     .await
@@ -97,6 +99,19 @@ async fn allow_firewall() -> Result<(), String> {
 #[tauri::command]
 async fn install_sound() -> Result<(), String> {
     work(setup::install_sound_tools).await
+}
+
+#[tauri::command]
+async fn set_unlock(on: bool) -> Result<(), String> {
+    work(move || {
+        if !on {
+            return unlock::remove();
+        }
+        // It is the background part that answers at the login screen.
+        Places::here().set_background(true, VERSION)?;
+        unlock::set_up()
+    })
+    .await
 }
 
 /// What went wrong with the server, and whether it was its identity.
@@ -215,6 +230,7 @@ pub fn run(start: Start) {
             remove,
             allow_firewall,
             install_sound,
+            set_unlock,
             away_status,
             away_servers,
             away_set_up,

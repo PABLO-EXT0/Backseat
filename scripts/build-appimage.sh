@@ -26,6 +26,11 @@ cp src-tauri/binaries/backseat-ffmpeg-x86_64-unknown-linux-gnu "$APP/usr/bin/bac
 # What "Use it away from home" puts on a server. Added after linuxdeploy, which
 # must not touch these.
 scripts/build-relay.sh "$APP/usr/lib/backseat-relay"
+# What "Unlock after a restart" installs: one static program, which runs as root.
+rustup target add x86_64-unknown-linux-musl
+CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_LINKER=rust-lld CARGO_PROFILE_RELEASE_STRIP=symbols \
+  cargo build --release --locked -p backseat-unlock --target x86_64-unknown-linux-musl
+install -m 755 "$TARGET/x86_64-unknown-linux-musl/release/backseat-unlock" "$APP/usr/lib/backseat-unlock"
 patchelf --remove-rpath "$APP/usr/bin/backseat"
 # The sound server's library has to be the system's own, to match the server.
 rm -f "$APP"/usr/lib/libpipewire-0.3.so*

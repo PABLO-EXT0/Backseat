@@ -30,6 +30,16 @@ from away, or `relay` with no fields when none is set up. It sends it again to a
 phone connected at home when that changes. A phone paired at home
 learns the relay this way. `key` is the phone's relay key.
 
+Before anyone has logged in the laptop then sends `locked`. The phone answers
+with `unlock {password}` and gets `unlocked`, with `problem` (words for the
+person) when nothing was typed. No other control does anything, and the other
+roles fail. At login the laptop's service starts again and the phone reconnects.
+
+Before anyone has logged in the laptop then sends `locked`. The phone answers
+with `unlock {password}` and gets `unlocked`, with `problem` (words for the
+person) when nothing was typed. No other control does anything, and the other
+roles fail. At login the laptop's service starts again and the phone reconnects.
+
 From the phone: `point {x,y}` (0..1), `move {dx,dy}`, `button {button,down}`,
 `scroll {dx,dy}`, `text {text}`, `key {key,mods}`, `modifiers {mods}` (held until
 changed; 1 Shift, 2 Ctrl, 4 Alt, 8 Super), `clipboard {text}`, `window_at`,

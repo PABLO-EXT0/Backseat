@@ -24,6 +24,42 @@ that wrote the code. **An independent review is still needed before any release.
 - While a paired phone plays the sound, everything the laptop plays goes to it
   and the laptop is silent. A notification says so.
 
+## Unlock after a restart
+Off until set up in the laptop app, which asks for the password once.
+
+- `backseat-unlock` is the only part that runs as root. It is copied to a folder
+  only root can write, and its systemd unit has no network, no home folders, one
+  capability and one device (`/dev/uinput`).
+- Its socket takes one user (file mode and the caller's id). It types only when
+  the active session on `seat0` is a login screen, only characters of a US
+  keyboard, and takes 5 tries in 10 minutes. It logs the outcome, never the text.
+- The password goes from the phone inside the same TLS connection as everything
+  else and is not stored on either side. A paired phone alone cannot unlock: the
+  password has to be typed on it.
+- Before login the background part offers nothing but this: no screen, keys,
+  clipboard, mic or sound.
+- Anything running as that user can send the helper guesses while the login
+  screen is up.
+- Not tried on a real login screen.
+
+## Unlock after a restart
+Off until set up in the laptop app, which asks for the password once.
+
+- `backseat-unlock` is the only part that runs as root. It is copied to a folder
+  only root can write, and its systemd unit has no network, no home folders, one
+  capability and one device (`/dev/uinput`).
+- Its socket takes one user (file mode and the caller's id). It types only when
+  the active session on `seat0` is a login screen, only characters of a US
+  keyboard, and takes 5 tries in 10 minutes. It logs the outcome, never the text.
+- The password goes from the phone inside the same TLS connection as everything
+  else and is not stored on either side. A paired phone alone cannot unlock: the
+  password has to be typed on it.
+- Before login the background part offers nothing but this: no screen, keys,
+  clipboard, mic or sound.
+- Anything running as that user can send the helper guesses while the login
+  screen is up.
+- Not tried on a real login screen.
+
 ## The laptop window
 - It loads only its own files, under a strict content policy, and has only its
   own commands: pairing code, phone list and removal, background on or off,

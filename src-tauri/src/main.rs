@@ -6,6 +6,7 @@ mod login;
 mod setup;
 mod tray;
 mod underpass;
+mod unlock;
 mod update;
 mod window;
 

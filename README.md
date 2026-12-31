@@ -8,6 +8,10 @@ See and control your Linux laptop from your Android phone, hear the laptop's sou
 - `src-tauri/`, `ui/`: the laptop app, one AppImage with ffmpeg and the relay inside. It sets itself up.
   Closing its window keeps it in the tray, and the phone's connection runs in the background either way.
   On Hyprland it opens in the Scratch workspace when you log in.
+- `unlock/`: the small root service behind "Unlock after a restart", which types the password your
+  phone sends into the login screen.
+- `unlock/`: the small root service behind "Unlock after a restart", which types the password your
+  phone sends into the login screen.
 - `scripts/`: fetching that ffmpeg, building the relay and the AppImage. `docs/`: protocol, security and releasing.
 
 ```sh

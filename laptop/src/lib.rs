@@ -4,6 +4,7 @@ pub mod capture;
 pub mod clipboard;
 pub mod desktop;
 pub mod flv;
+pub mod greeter;
 pub mod host;
 pub mod identity;
 mod jitter;

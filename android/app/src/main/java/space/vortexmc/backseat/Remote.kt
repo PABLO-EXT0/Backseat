@@ -31,6 +31,8 @@ object Remote {
     private var everReady = false
     /** Connected through the relay, from away from home. */
     private var away = false
+    /** The laptop shows its login screen: there is no picture to ask for. */
+    private var atLogin = false
     private var size: Pair<Int, Int>? = null
     private var watching = false
     var window: Screen? = null
@@ -143,6 +145,7 @@ object Remote {
                         if (laptop.waiting) window?.tell("tip", "Paired with ${state.laptopName}")
                         laptop.accepted()
                         ready = true
+                        atLogin = false
                         if (!everReady) window?.tell("name", state.laptopName)
                         everReady = true
                         away = state.away
@@ -151,6 +154,7 @@ object Remote {
                     }
                     State.Lost -> {
                         ready = false
+                        atLogin = false
                         window?.picture()?.stop()
                         if (everReady) {
                             state("lost")
@@ -182,6 +186,15 @@ object Remote {
             }
 
             override fun relay(relay: Relay?) = on { laptop.relay = relay }
+            override fun loginScreen() = on {
+                atLogin = true
+                window?.picture()?.stop()
+                state("on")
+            }
+
+            override fun unlocked(problem: String?) = on {
+                window?.tell("unlocked", JSONObject().put("problem", problem ?: JSONObject.NULL))
+            }
             override fun delay(milliseconds: Long) = on { window?.tell("delay", milliseconds) }
             override fun clipboard(text: String) = on { window?.tell("clip", text) }
             override fun window(x: Double, y: Double, width: Double, height: Double) = on {
@@ -223,7 +236,7 @@ object Remote {
     }
 
     private fun state(link: String, why: String? = null) {
-        window?.tell("state", JSONObject().put("link", link).put("why", why).put("mic", micOn).put("sound", speakerHere).put("away", away).apply {
+        window?.tell("state", JSONObject().put("link", link).put("why", why).put("mic", micOn).put("sound", speakerHere).put("away", away).put("login", atLogin).apply {
             size?.let { put("width", it.first).put("height", it.second) }
         })
     }
@@ -236,7 +249,7 @@ object Remote {
 
     fun screen() {
         val current = session ?: return
-        if (ready && watching && !locked && window?.picture()?.ready == true) current.startScreen()
+        if (ready && watching && !atLogin && !locked && window?.picture()?.ready == true) current.startScreen()
         else if (!watching) {
             current.stopScreen()
             window?.picture()?.stop()
@@ -274,6 +287,7 @@ object Remote {
     fun close(context: Context) {
         generation++
         ready = false
+        atLogin = false
         val open = session != null
         stopMic(context)
         speaker(context, false)

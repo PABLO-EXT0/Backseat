@@ -266,6 +266,9 @@ impl Server {
         // Through the relay, a change ends the connection instead.
         let changes = self.away.is_none().then_some(changes);
         timeout(SEND_WITHIN, proto::write_msg(&mut stream, &relay)).await??;
+        if self.desktop.locked() {
+            timeout(SEND_WITHIN, proto::write_msg(&mut stream, &Msg::Locked)).await??;
+        }
         let (reader, writer) = split(stream);
         let (send, outgoing) = mpsc::channel(32);
         let mut input = Held(self.desktop.input()?);
@@ -338,6 +341,15 @@ impl Server {
                 }
                 Msg::Ping { id } => {
                     send.send(Msg::Pong { id }).await?;
+                    Ok(())
+                }
+                Msg::Unlock { password } => {
+                    // Typing takes a while: pings are answered meanwhile.
+                    let (desktop, send) = (self.desktop.clone(), send.clone());
+                    tokio::task::spawn_blocking(move || {
+                        let problem = desktop.unlock(&password.0).err().map(|e| e.to_string());
+                        let _ = send.blocking_send(Msg::Unlocked { problem });
+                    });
                     Ok(())
                 }
                 _ => bail!("unexpected message"),

@@ -232,6 +232,13 @@ pub fn make_laptop(name: &str, pictures: bool) -> Laptop {
     }
 }
 
+/// The same with a desktop of the test's own.
+pub fn laptop_showing(name: &str, desktop: Arc<dyn Desktop>) -> Laptop {
+    let mut made = make_laptop(name, false);
+    made.server = Server::new(made.identity.clone(), desktop, "laptop".into()).unwrap();
+    made
+}
+
 pub struct PhoneKey(rcgen::CertifiedKey<rcgen::KeyPair>);
 
 impl PhoneKey {

@@ -3,6 +3,7 @@
 use std::fs::Metadata;
 use std::net::Ipv4Addr;
 use std::os::unix::fs::MetadataExt;
+use std::os::unix::net::UnixStream;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
@@ -12,6 +13,8 @@ use tokio::io::{AsyncBufReadExt, BufReader};
 use tokio::net::TcpListener;
 use tokio::signal::unix::{SignalKind, signal};
 
+use crate::desktop::Desktop;
+use crate::greeter::{self, LoginScreen};
 use crate::host;
 use crate::identity::Identity;
 use crate::linux::Linux;
@@ -193,12 +196,25 @@ async fn file_changed(server: &Server) -> Own {
 pub fn run(version: &str, desktop: fn(), gone: fn()) -> Result<()> {
     let data = data_dir()?;
     let identity = Identity::load(&data)?;
-    find_desktop();
-    std::thread::spawn(desktop);
+    // With the unlock helper installed, a phone is answered before anyone logs
+    // in. Once there is a desktop the service ends, and systemd starts it again
+    // for that desktop.
+    let login_screen = Path::new(greeter::PROGRAM).exists() && !desktop_there();
+    if !login_screen {
+        find_desktop();
+        std::thread::spawn(desktop);
+    }
     let end = tokio::runtime::Builder::new_multi_thread()
         .enable_all()
         .build()?
-        .block_on(serve(identity, &data, version))?;
+        .block_on(async {
+            let screen: Arc<dyn Desktop> = if login_screen {
+                Arc::new(LoginScreen::new(Path::new(greeter::SOCKET)))
+            } else {
+                Arc::new(Linux::new(&data)?)
+            };
+            serve(identity, screen, &data, version).await
+        })?;
     if end == Own::Gone {
         gone();
     }
@@ -206,16 +222,57 @@ pub fn run(version: &str, desktop: fn(), gone: fn()) -> Result<()> {
     std::process::exit(0);
 }
 
-async fn serve(identity: Identity, data: &Path, version: &str) -> Result<Own> {
+/// Whether someone's desktop is up. A socket left over from before refuses.
+fn desktop_there() -> bool {
+    let Some(runtime) = std::env::var_os("XDG_RUNTIME_DIR").map(PathBuf::from) else {
+        return false;
+    };
+    std::fs::read_dir(runtime)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .any(|entry| {
+            let name = entry.file_name();
+            name.to_str().is_some_and(|n| {
+                n.strip_prefix("wayland-")
+                    .is_some_and(|d| !d.is_empty() && d.bytes().all(|b| b.is_ascii_digit()))
+            }) && UnixStream::connect(entry.path()).is_ok()
+        })
+}
+
+/// Returns at a login or a logout, when the unlock helper is installed: the
+/// service then has to start over. Never returns otherwise.
+async fn session_changed(login_screen: bool) {
+    if !Path::new(greeter::PROGRAM).exists() {
+        return std::future::pending().await;
+    }
+    let mut changed = 0;
+    loop {
+        tokio::time::sleep(Duration::from_secs(2)).await;
+        // Twice, so a desktop that is restarting itself is not taken for gone.
+        changed = if desktop_there() == login_screen {
+            changed + 1
+        } else {
+            0
+        };
+        if changed > 1 {
+            return;
+        }
+    }
+}
+
+async fn serve(
+    identity: Identity,
+    desktop: Arc<dyn Desktop>,
+    data: &Path,
+    version: &str,
+) -> Result<Own> {
     let socket = socket()?;
     // Before anything else, so a second copy changes nothing.
     let commands = local::bind(&socket).await?;
     let name = std::fs::read_to_string("/etc/hostname").unwrap_or_else(|_| "laptop".into());
-    let server = Server::new(
-        identity.clone(),
-        Arc::new(Linux::new(data)?),
-        name.trim().into(),
-    )?;
+    let login_screen = desktop.locked();
+    let server = Server::new(identity.clone(), desktop, name.trim().into())?;
     // A damaged file must not stop the laptop working at home.
     match relay::Config::load(data) {
         Ok(config) => server.set_relay(config),
@@ -255,6 +312,7 @@ async fn serve(identity: Identity, data: &Path, version: &str) -> Result<Own> {
         _ = terminate.recv() => Own::Same,
         _ = hangup.recv() => Own::Same,
         end = file_changed(&server) => end,
+        () = session_changed(login_screen) => Own::Same,
     };
     server.close().await;
     let _ = std::fs::remove_file(&socket);

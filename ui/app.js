@@ -75,6 +75,14 @@ async function refresh() {
   $('background').checked = o.background;
   $('sound').hidden = !o.missing.length;
   $('firewall').hidden = !o.firewall;
+  $('unlock').hidden = o.unlock === 'on';
+  $('unlock').textContent = o.unlock === 'old' ? 'Set it up again' : 'Set it up';
+  $('unlockOff').hidden = o.unlock === 'off';
+  $('unlockLine').textContent = o.unlock === 'on' && !o.background
+    ? 'Not working while “Run in the background” is off.'
+    : o.unlock === 'on'
+    ? 'On. After a restart, open Backseat on your phone and type your password.'
+    : 'Type your password on your phone while the login screen is up. Your laptop asks for it once, here, to set this up.';
   $('pair').disabled = !o.state;
   if (!o.state) return;
   phones(o.state.phones, o.state.connected);
@@ -102,6 +110,8 @@ $('pair').addEventListener('click', () => act($('pair'), async () => {
 }));
 $('cancel').addEventListener('click', () => act($('cancel'), async () => { await invoke('stop_pairing'); hideCode(); }));
 $('background').addEventListener('change', e => act(e.target, () => invoke('set_background', { on: e.target.checked })));
+$('unlock').addEventListener('click', () => act($('unlock'), () => invoke('set_unlock', { on: true })));
+$('unlockOff').addEventListener('click', () => act($('unlockOff'), () => invoke('set_unlock', { on: false })));
 $('allow').addEventListener('click', () => act($('allow'), () => invoke('allow_firewall')));
 $('addSound').addEventListener('click', () => act($('addSound'), () => invoke('install_sound')));
 $('install').addEventListener('click', () => act($('install'), () => invoke('update_install')));

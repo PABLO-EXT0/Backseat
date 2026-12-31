@@ -52,3 +52,5 @@ svg{width:25px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:rou
 /* a small gold light beside the heading while the link comes from away */
 .look[data-away=true] .st b::after{content:'';display:inline-block;width:8px;height:8px;margin-left:7px;border-radius:50%;background:#f3cf63;vertical-align:middle;animation:away 1.6s ease-in-out infinite}@keyframes away{50%{opacity:.35;scale:.7}}
 @media (prefers-reduced-motion:reduce){.look[data-away=true] .st b::after{animation:none}}
+/* the login screen: high up, so the phone's keyboard does not cover it */
+.pair.login{top:64px;transform:none}.login input{width:100%;height:50px;border-radius:14px;background:#0b171c;color:#fff3e2;padding:0 14px;text-align:center;user-select:text;-webkit-user-select:text;touch-action:auto}
