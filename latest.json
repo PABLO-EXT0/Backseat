@@ -1,17 +1,17 @@
 {
-  "version": "0.1.9",
-  "notes": "- Merge pull request #14 from PABLO-EXT0/claude/project-thread-j9d47o (aa559fe)\n- Merge remote-tracking branch 'origin/main' into claude/project-thread-j9d47o (a7f82ab)\n- feat: unlock the laptop from the phone at the login screen, version 0.1.9 (fa6c864)\n- Merge pull request #13 from PABLO-EXT0/claude/project-thread-j9d47o (9fa1a34)\n- feat: stay in the tray when closed and open in the Scratch workspace at login, version 0.1.8 (4ca9f6b)\n- Merge pull request #12 from PABLO-EXT0/fix/ssh-key-discovery (05484dc)\n- fix: discover non-standard SSH keys and reconnect on auth limit, version 0.1.7 (2558e84)\n- Merge pull request #11 from PABLO-EXT0/claude/project-thread-c09aqt (3f1768c)\n- feat: offer Underpass's servers when setting up the relay, version 0.1.6 (f4a5cfa)\n- Merge pull request #10 from PABLO-EXT0/claude/project-thread-7s0bo7 (932efb0)",
-  "pub_date": "2026-12-31T17:31:05Z",
+  "version": "0.1.10",
+  "notes": "- Merge pull request #15 from PABLO-EXT0/claude/project-thread-kvs442 (c965616)\n- feat: no app lock; swipe to lock, log out or sleep the laptop (0.1.10) (506bbff)\n- Merge pull request #14 from PABLO-EXT0/claude/project-thread-j9d47o (aa559fe)\n- Merge remote-tracking branch 'origin/main' into claude/project-thread-j9d47o (a7f82ab)\n- feat: unlock the laptop from the phone at the login screen, version 0.1.9 (fa6c864)\n- Merge pull request #13 from PABLO-EXT0/claude/project-thread-j9d47o (9fa1a34)\n- feat: stay in the tray when closed and open in the Scratch workspace at login, version 0.1.8 (4ca9f6b)\n- Merge pull request #12 from PABLO-EXT0/fix/ssh-key-discovery (05484dc)\n- fix: discover non-standard SSH keys and reconnect on auth limit, version 0.1.7 (2558e84)\n- Merge pull request #11 from PABLO-EXT0/claude/project-thread-c09aqt (3f1768c)",
+  "pub_date": "2027-01-01T09:30:46Z",
   "platforms": {
     "linux-x86_64": {
-      "url": "https://github.com/PABLO-EXT0/Backseat/releases/download/backseat-v0.1.9/Backseat-0.1.9-linux-x86_64.AppImage",
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSWk5VN3JQYUR2QTIyYkZHazd1RVFpMlNWOG0xSnRyN1NtZ3JERlRCY1hLVmpoSWRPOWZ5TW1tZWR1WmtjckExZ011Yy9xdjNMcWY4ZldGaW53ckdBb0JxZW9STmk0YndZPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NzM4MjY0CWZpbGU6QmFja3NlYXQtMC4xLjktbGludXgteDg2XzY0LkFwcEltYWdlCXZlcnNpb246MC4xLjkKQXlqaENFOUJnMDdBQUhQUDgwV3VaWnROZmVXc2VFUDBocjRCS3RkaFptL0pUdGhKR1ZETDRvaGNoV3JuYVkvZkthNnJ2TFgrdjdLdzJ4SlNLd3FaQlE9PQo=",
-      "sha256": "4135c0ca5fe325bb1c3a04314977ead89d8bfa90b75ab6a3442c42f692fa97d7"
+      "url": "https://github.com/PABLO-EXT0/Backseat/releases/download/backseat-v0.1.10/Backseat-0.1.10-linux-x86_64.AppImage",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSWk5VN3JQYUR2QThWVUVzRDFHMGx5cmIzMW9NQ2lYM2tOb0JFVXVOYVArUlpRaFllWXdULzVyVFRUQzhmbzl1dFNZM1pBdlNZVFVpdXZEeFYyQW1oKzJacnd1R0hYR2cwPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4Nzk1ODQ1CWZpbGU6QmFja3NlYXQtMC4xLjEwLWxpbnV4LXg4Nl82NC5BcHBJbWFnZQl2ZXJzaW9uOjAuMS4xMAplNC9sNCsxUzZ3T3lHalFGVCsrbGowMHhNSjlQSkRUdTR3ZndWMWtaMEYxSDJBd04zYTFJY0h5RVRiYmhiNWlSeGxVNEcwQmFyZ0xpWDk1blBxb1JDdz09Cg==",
+      "sha256": "bc9789ee4f9bfa1ce7f60cbf32f127e8978965b8f46d3373dc2b5df07b2439a7"
     },
     "android-aarch64": {
-      "url": "https://github.com/PABLO-EXT0/Backseat/releases/download/backseat-v0.1.9/Backseat-0.1.9-android-arm64.apk",
-      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSWk5VN3JQYUR2QTBVOUZyYVRaNkx1S2U3M0NWbXp2L2NVTXBMWVhQMFlmZGUyaUZFMll3UkJhTDYzMDBkOW4xZmhOSnJRYmJwMHUyUVlUTGN4RDVLWmpNQUpCdGlhaHdZPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4NzM4MjY1CWZpbGU6QmFja3NlYXQtMC4xLjktYW5kcm9pZC1hcm02NC5hcGsJdmVyc2lvbjowLjEuOQpzdHRrMWhmVmVkdmpLaUxEOUxWMjZZTnpCQm1ZRlR5QnpjMWt2Y1BlN3A3TXhnMGNJdVo1TVZjbmloT3owYXZWNVUyaU5RbDcva1Z4NkE2N2krblBCdz09Cg==",
-      "sha256": "e2dc463a6e7b0892aed75b6b6638514a3083477d77bd3ca62d280c120cf38ac6"
+      "url": "https://github.com/PABLO-EXT0/Backseat/releases/download/backseat-v0.1.10/Backseat-0.1.10-android-arm64.apk",
+      "signature": "dW50cnVzdGVkIGNvbW1lbnQ6IHNpZ25hdHVyZSBmcm9tIHRhdXJpIHNlY3JldCBrZXkKUlVSWk5VN3JQYUR2QTl4Sk01aDlMMlpwQlZEZUl0c2p0TXp6VGk5Y2J0dERiNWZGUEpzSWp6a0FHZFZ3N3EvaS9WT3U1dmQydVZ5VU5Gc3Z2cjZoVW5UTTdkcG1YZTE1c2dJPQp0cnVzdGVkIGNvbW1lbnQ6IHRpbWVzdGFtcDoxNzk4Nzk1ODQ2CWZpbGU6QmFja3NlYXQtMC4xLjEwLWFuZHJvaWQtYXJtNjQuYXBrCXZlcnNpb246MC4xLjEwCndQK2NNbjdqWlJxSHNjRlk4RUZNOXJicjg3eHdIWkM1T0pIcENKL243aUtTM2E5Zkl6SmFKOUdPZlE3UExaOVRoSzdwWmR4UWRyeS82VkJCbzQ0Y0NnPT0K",
+      "sha256": "8c2062c2cec2e953321a22422d969a338e8bcc5b2efaf9bba4998c08641d2e07"
     }
   }
 }
