@@ -75,31 +75,14 @@ object Remote {
             awake = null
         }
     }
-    /*
-     * The lock lives here and not in the window: the link can outlive the window. Nothing
-     * connects, shows, types or listens while locked.
-     */
+    /** Out of sight this long, nothing stays connected, the microphone included. */
     private const val AWAY_LIMIT_MS = 5 * 60_000L
-    private var unlocked = false
     /** When the window was left, or 0 while it is in front. */
     @Volatile private var leftAt = 0L
     private var app: Context? = null
-    private val lockLater = Runnable { app?.let(::lock) }
+    private val closeLater = Runnable { app?.let(::close) }
 
-    /** After five minutes away the app locks: nothing stays connected, the microphone included. */
     fun awayTooLong() = leftAt != 0L && SystemClock.elapsedRealtime() - leftAt > AWAY_LIMIT_MS
-
-    val locked get() = !unlocked || awayTooLong()
-
-    /** The fingerprint was good. */
-    fun unlock() {
-        unlocked = true
-    }
-
-    fun lock(context: Context) {
-        unlocked = false
-        close(context)
-    }
 
     /** The window went out of sight. The link stays only for a mic that may stay on. */
     fun left(context: Context, mayKeepMic: Boolean) {
@@ -109,13 +92,13 @@ object Remote {
         send("""{"t":"modifiers","mods":0}""")
         watch(false)
         if (!mayKeepMic || !micOn) close(context)
-        main.removeCallbacks(lockLater)
-        main.postDelayed(lockLater, AWAY_LIMIT_MS)
+        main.removeCallbacks(closeLater)
+        main.postDelayed(closeLater, AWAY_LIMIT_MS)
     }
 
     fun returned(context: Context) {
-        main.removeCallbacks(lockLater)
-        if (awayTooLong()) lock(context)
+        main.removeCallbacks(closeLater)
+        if (awayTooLong()) close(context)
         leftAt = 0
     }
 
@@ -128,7 +111,7 @@ object Remote {
     val connected get() = session != null
 
     fun connect(context: Context) {
-        if (session != null || locked) return
+        if (session != null) return
         app = context.applicationContext
         val laptop = Laptop(context.applicationContext)
         val mine = ++generation
@@ -249,7 +232,7 @@ object Remote {
 
     fun screen() {
         val current = session ?: return
-        if (ready && watching && !atLogin && !locked && window?.picture()?.ready == true) current.startScreen()
+        if (ready && watching && !atLogin && window?.picture()?.ready == true) current.startScreen()
         else if (!watching) {
             current.stopScreen()
             window?.picture()?.stop()
@@ -257,12 +240,11 @@ object Remote {
     }
 
     fun send(json: String) {
-        if (locked) return
         session?.send { link -> link.send(KIND_JSON, json.toByteArray()) }
     }
 
     fun startMic() {
-        if (!locked) session?.startMic()
+        session?.startMic()
     }
 
     fun sound(samples: ByteArray) = session?.sound(samples)
@@ -270,7 +252,7 @@ object Remote {
     /** The laptop's sound on this phone, on or off. */
     fun speaker(context: Context, on: Boolean) {
         if (on) {
-            if (!locked) session?.startSound()
+            session?.startSound()
         } else {
             session?.stopSound()
             setSound(context.applicationContext, false)

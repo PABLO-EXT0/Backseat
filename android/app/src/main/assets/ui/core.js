@@ -2,7 +2,7 @@
    the link, the video (drawn by Android under this page, which leaves a hole for it), the mic and the clipboard. */
 const $ = (q, e = document) => e.querySelector(q), TAU = Math.PI * 2, lerp = (a, b, k) => a + (b - a) * k, clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 const ease = (a, b, dt, s = 8) => lerp(a, b, 1 - Math.exp(-dt * s)), LOOKS = {}, buzz = n => N.buzz(n);
-const I = { mic: 'M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5.500 11a6.500 6.500 0 0 0 13 0M12 17.500V21', sound: 'M5 5h14v10H5zM2 19h20', phone: 'M8 2.500h8a1 1 0 0 1 1 1v17a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1v-17a1 1 0 0 1 1-1zM11 18.500h2', keys: 'M3 7h18v10H3zM7 10.500h.01M11 10.500h.01M15 10.500h.01M8 14h8', read: 'M10.500 4a6.500 6.500 0 1 1 0 13 6.500 6.500 0 0 1 0-13zM15.500 15.500L21 21M8 10.500h5M10.500 8v5', full: 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5', out: 'M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5', x: 'M6 6l12 12M18 6L6 18', finger: 'M7 18c1-2 1.500-4 1.500-6.500a3.500 3.500 0 0 1 7 0c0 3-.5 5.500-1.500 8M12 11.500c0 3.500-.7 6-2 8.500M4.500 14.500c.4-1 .5-2 .5-3a7 7 0 0 1 14 0c0 2 0 3.500-.4 5M6.500 4.500a10 10 0 0 1 11 0' };
+const I = { mic: 'M12 3a3 3 0 0 0-3 3v5a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3zM5.500 11a6.500 6.500 0 0 0 13 0M12 17.500V21', sound: 'M5 5h14v10H5zM2 19h20', phone: 'M8 2.500h8a1 1 0 0 1 1 1v17a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1v-17a1 1 0 0 1 1-1zM11 18.500h2', keys: 'M3 7h18v10H3zM7 10.500h.01M11 10.500h.01M15 10.500h.01M8 14h8', read: 'M10.500 4a6.500 6.500 0 1 1 0 13 6.500 6.500 0 0 1 0-13zM15.500 15.500L21 21M8 10.500h5M10.500 8v5', full: 'M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5', out: 'M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5', x: 'M6 6l12 12M18 6L6 18', plane: 'M12 3c1 0 1.500 1 1.500 2.500V10l7 4v2l-7-2v4l2 1.500V21l-3.500-1-3.500 1v-1.500l2-1.500v-4l-7 2v-2l7-4V5.500C10.500 4 11 3 12 3z', lock: 'M8 11V7a4 4 0 0 1 8 0v4M6 11h12v9H6z', logout: 'M10 4H5v16h5M9 12h11M16 8l4 4-4 4', sleep: 'M20 14.500A8.500 8.500 0 0 1 9.500 4a8.500 8.500 0 1 0 10.500 10.500z' };
 const icon = k => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${I[k]}"/></svg>`;
 const N = window.Native, D = { w: 800, h: 500 }, laptop = { w: 1920, h: 1200 }; // D is the laptop's screen in drawing units
 const cur = { x: 400, y: 250 }, pend = { dx: 0, dy: 0, sx: 0, sy: 0 };
@@ -68,7 +68,7 @@ function speakerFace(b) {
 function modsUp() { for (const b of root.querySelectorAll('[data-m]')) { b.dataset.on = mods[b.dataset.m]; b.setAttribute('aria-pressed', !!mods[b.dataset.m]); } root.classList.toggle('caps', !!mods.Shift); }
 function wheelText() { $('.wheel b', root).textContent = st.wheel === 'ws' ? '⇅' : '↕'; $('.wheel small', root).textContent = st.wheel === 'ws' ? 'Work\nspace' : 'Scroll'; }
 /* lets go of everything: used when the link drops or closes */
-function drop() { for (const m in mods) mods[m] = 0; heldSent = 0; pend.dx = pend.dy = pend.sx = pend.sy = 0; Object.assign(st, { read: false, mic: false, sound: false, clip: '' }); if (st.kb) keyboard(false); }
+function drop() { for (const m in mods) mods[m] = 0; heldSent = 0; pend.dx = pend.dy = pend.sx = pend.sy = 0; Object.assign(st, { read: false, mic: false, sound: false, clip: '' }); if (st.kb) keyboard(false); keysShow(false); }
 function keyboard(open) { st.kb = open; st.imeSeen = false; if (!open) { st.ime = 0; $('#paste', root).blur(); } N.keyboard(open); FX.keyboard(open); }
 function bye() { drop(); st.full = false; N.full(false); N.close(); }
 function press(k) {
@@ -99,7 +99,9 @@ function unlock() {
 function action(a) {
   if (a === 'paste') { const t = N.clipboardRead(); if (!t) return tip('Your phone has nothing copied'); typeText(t); tip('Typed where the laptop’s cursor is'); }
   else if (a === 'grab') { if (!st.clip) return tip('Copy something on the laptop first'); N.clipboardWrite(st.clip); tip('Copied to your phone'); }
-  else if (a === 'send') sendBox(); else if (a === 'lock') { act('lock'); FX.lockLaptop(); } else act({ play: 'play_pause', vd: 'volume_down', vu: 'volume_up', lock: 'lock' }[a]);
+  else if (a === 'send') sendBox(); else if (a === 'lock') { act('lock'); FX.lockLaptop(); keysShow(false); }
+  else if (a === 'logout') { act('log_out'); tip('Logging out'); } else if (a === 'sleep') { act('sleep'); tip('Putting the laptop to sleep'); }
+  else act({ play: 'play_pause', vd: 'volume_down', vu: 'volume_up' }[a]);
 }
 
 /* ---- the finer pointer under the picture ---- */
@@ -135,6 +137,20 @@ function wheel(el) {
 /* ---- building the page ---- */
 const K = (k, t = k) => k in mods ? `<button type="button" data-m="${k}">${t}</button>` : `<button type="button" data-key="${k}">${t}</button>`;
 const MAIN = ['Super', 'Ctrl', 'Alt', 'Shift', 'Esc', 'Tab', 's', 'e', 'w', 'b', ' ', 'Enter'].map(k => K(k, k === ' ' ? 'Space' : k.length === 1 ? k.toUpperCase() : k)).join('');
+/* Swiped to from the shortcut keys. Log out and Sleep are held, not tapped: one loses unsaved work, and a sleeping laptop can't be woken from here. */
+const POWER = [['lock', 'Lock'], ['logout', 'Log out', true], ['sleep', 'Sleep', true]].map(([a, n, hold]) => `<button type="button" data-a="${a}"${hold ? ` data-hold="${n}"` : ''}>${icon(a)}<em>${n}</em></button>`).join('');
+const HOLD_MS = 900;
+/* which side of the shortcut keys is showing */
+function keysShow(power) { const k = $('.keys', root); k.scrollTo({ left: power ? 0 : k.clientWidth, behavior: 'instant' }); }
+function holdToPress(el) {
+  let timer = 0, done = false;
+  const stop = () => { clearTimeout(timer); el.classList.remove('filling'); };
+  el.onpointerdown = () => { done = false; if (st.link !== 'on') return; el.classList.add('filling'); timer = setTimeout(() => { done = true; stop(); buzz(30); action(el.dataset.a); keysShow(false); }, HOLD_MS); };
+  el.onpointerup = el.onpointercancel = el.onpointerleave = stop;
+  // A tap, or a lift too soon, only says what to do.
+  el.onclick = e => { e.stopPropagation(); if (!done) tip('Hold to ' + el.dataset.hold.toLowerCase()); done = false; };
+  el.oncontextmenu = e => e.preventDefault();
+}
 const PAGES = [
   ['Super', 'Ctrl', 'Alt', 'Shift', 'Esc', 'Tab', 'Del', 'Home', 'Left', 'Up', 'Down', 'Right', 'PgUp', 'PgDn'].map(k => K(k, { Left: '←', Up: '↑', Down: '↓', Right: '→' }[k] || k)).join(''),
   `<div class="say"><input id="paste" autocomplete="off" enterkeyhint="send" placeholder="Type here, then send" aria-label="Text for the laptop"><button type="button" data-a="send">Send</button></div><button type="button" class="big" data-a="paste">Paste from phone<small>what your phone has copied</small></button><button type="button" class="big" data-a="grab">Copy from laptop<small class="clip"></small></button>`,
@@ -142,9 +158,9 @@ const PAGES = [
   `<button type="button" data-a="play">Play, pause</button><button type="button" data-a="vd">Quieter</button><button type="button" data-a="vu">Louder</button><button type="button" data-a="lock">Lock laptop</button>`];
 function mount(name, host) {
   look = LOOKS[name]; root = document.createElement('div'); root.className = 'look ' + name;
-  root.innerHTML = `<canvas aria-hidden="true"></canvas><div class="st" role="status"><b></b><span></span></div><button type="button" class="bye">Close</button><div class="pad" tabindex="0" role="application" aria-label="Touchpad. Drag to move the pointer, tap to click"></div><div class="scr" tabindex="0" role="application" aria-label="Laptop screen. Tap to click, hold for right click, pinch to zoom"></div><button type="button" class="open" aria-label="Open the laptop">${icon('finger')}<span>${look.hint}</span></button><div class="wheel" tabindex="0" role="slider" aria-label="Wheel. Turn it to change workspace, tap it to scroll instead" aria-valuemin="1" aria-valuemax="5" aria-valuenow="1"><i></i><div><b></b><small></small></div></div><div class="keys">${MAIN}</div><div class="dock">${[['sound', 'Laptop'], ['read', 'Read'], ['mic', 'Mic'], ['keys', 'Keyboard'], ['full', 'Full']].map(([k, n]) => `<button type="button" data-k="${k}">${icon(k)}<em>${n}</em></button>`).join('')}</div><section class="drawer" aria-label="Keyboard"><div class="pages">${PAGES.map((p, i) => `<div class="p${i}">${p}</div>`).join('')}</div><nav><i class="pill"></i>${['Keys', 'Copy and paste', 'F keys', 'Laptop'].map((n, i) => `<button type="button" data-p="${i}">${n}</button>`).join('')}<button type="button" data-k="keys" aria-label="Close keyboard">${icon('x')}</button></nav></section><div class="pair" hidden><h2>Pair with your laptop</h2><p>On the laptop, open Backseat and press <b>Pair a phone</b>. The code works for two minutes.</p><button type="button" data-pair="scan">Scan the code</button><button type="button" data-pair="paste">Paste the link I copied</button></div><div class="pair login" hidden><h2>Your laptop is at the login screen</h2><p>Type your laptop password. It goes to the login screen and is not kept.</p><input id="pass" type="password" autocomplete="off" enterkeyhint="go" placeholder="Password" aria-label="Laptop password"><button type="button" id="unlock">Unlock</button></div><div class="tip" role="status"></div>`;
-  host.replaceChildren(root); cv = $('canvas', root); c = cv.getContext('2d'); touchpad($('.pad', root)); glass($('.scr', root)); wheel($('.wheel', root)); $('.bye', root).onclick = bye;
-  // One tap: the ring runs round by itself and the phone asks for the fingerprint.
+  root.innerHTML = `<canvas aria-hidden="true"></canvas><div class="st" role="status"><b></b><span></span></div><button type="button" class="bye">Close</button><div class="pad" tabindex="0" role="application" aria-label="Touchpad. Drag to move the pointer, tap to click"></div><div class="scr" tabindex="0" role="application" aria-label="Laptop screen. Tap to click, hold for right click, pinch to zoom"></div><button type="button" class="open" aria-label="Connect to the laptop">${icon('plane')}<span>${look.hint}</span></button><div class="wheel" tabindex="0" role="slider" aria-label="Wheel. Turn it to change workspace, tap it to scroll instead" aria-valuemin="1" aria-valuemax="5" aria-valuenow="1"><i></i><div><b></b><small></small></div></div><div class="keys"><div class="power" aria-label="Power">${POWER}</div><div class="main">${MAIN}</div></div><div class="dock">${[['sound', 'Laptop'], ['read', 'Read'], ['mic', 'Mic'], ['keys', 'Keyboard'], ['full', 'Full']].map(([k, n]) => `<button type="button" data-k="${k}">${icon(k)}<em>${n}</em></button>`).join('')}</div><section class="drawer" aria-label="Keyboard"><div class="pages">${PAGES.map((p, i) => `<div class="p${i}">${p}</div>`).join('')}</div><nav><i class="pill"></i>${['Keys', 'Copy and paste', 'F keys', 'Laptop'].map((n, i) => `<button type="button" data-p="${i}">${n}</button>`).join('')}<button type="button" data-k="keys" aria-label="Close keyboard">${icon('x')}</button></nav></section><div class="pair" hidden><h2>Pair with your laptop</h2><p>On the laptop, open Backseat and press <b>Pair a phone</b>. The code works for two minutes.</p><button type="button" data-pair="scan">Scan the code</button><button type="button" data-pair="paste">Paste the link I copied</button></div><div class="pair login" hidden><h2>Your laptop is at the login screen</h2><p>Type your laptop password. It goes to the login screen and is not kept.</p><input id="pass" type="password" autocomplete="off" enterkeyhint="go" placeholder="Password" aria-label="Laptop password"><button type="button" id="unlock">Unlock</button></div><div class="tip" role="status"></div>`;
+  host.replaceChildren(root); cv = $('canvas', root); c = cv.getContext('2d'); touchpad($('.pad', root)); glass($('.scr', root)); wheel($('.wheel', root)); root.querySelectorAll('[data-hold]').forEach(holdToPress); $('.bye', root).onclick = bye;
+  // One tap: the ring runs round by itself and the phone connects.
   $('.open', root).onclick = () => { if (st.link === 'off') st.holding = true; };
   root.addEventListener('click', e => { const b = e.target.closest('button'), d = b?.dataset; if (!d) return; if (d.m) mod(d.m); else if (d.key) key(d.key); else if (d.k) press(d.k); else if (d.a) action(d.a); else if (d.pair) d.pair === 'scan' ? N.scan() : N.pairText(N.clipboardRead()); else if (d.p) { const p = $('.pages', root); p.scrollTo({ left: p.clientWidth * d.p, behavior: 'smooth' }); } });
   const p = $('.pages', root); p.onscroll = () => page(Math.round(p.scrollLeft / p.clientWidth)); // A tap on a button must not take the cursor out of the box, or the keyboard closes.
@@ -152,11 +168,11 @@ function mount(name, host) {
   const pw = $('#pass', root); pw.onpointerdown = () => N.box(true); pw.onblur = () => N.box(false); pw.onkeydown = e => { if (e.key === 'Enter') unlock(); }; $('#unlock', root).onclick = unlock;
   const pi = $('#paste', root); pi.onkeydown = e => { if (e.key === 'Enter') sendBox(); };
   // The phone's keyboard types straight to the laptop, except while this box has it.
-  pi.onpointerdown = () => N.box(true); pi.onblur = () => N.box(false); page(0); size(); FX.mount();
+  pi.onpointerdown = () => N.box(true); pi.onblur = () => N.box(false); page(0); size(); keysShow(false); FX.mount();
 }
 function page(n) { st.page = n; if (n !== 1) $('#paste', root).blur(); root.querySelectorAll('[data-p]').forEach((b, i) => b.setAttribute('aria-current', i === n)); FX.page(n); }
 function size() {
-  if (!root) return; cam = null; const h = root.parentElement; W = h.clientWidth; H = h.clientHeight; L = W > H; if (L && !st.full) st.read = false;
+  if (!root) return; cam = null; const keysWide = $('.keys', root).clientWidth, onPower = $('.keys', root).scrollLeft < keysWide / 2 && keysWide > 0; const h = root.parentElement; W = h.clientWidth; H = h.clientHeight; L = W > H; if (L && !st.full) st.read = false;
   Object.assign(root.style, { width: W + 'px', height: H + 'px' }); const d = Math.min(3, devicePixelRatio || 1); cv.width = W * d; cv.height = H * d; c.setTransform(d, 0, 0, d, 0, 0);
   const put = (q, x, y, w, hh) => Object.assign($(q, root).style, { left: x + 'px', top: y + 'px', width: w + 'px', height: hh + 'px' });
   const ime = st.kb ? st.ime : 0;
@@ -165,10 +181,12 @@ function size() {
   else { const top = 52, dock = 92, kh = 110, fit = W * D.h / D.w, bar = 106 + 38, vh = st.read ? H - top - dock - kh : fit; Object.assign(V, { x: 0, y: top, w: W, h: vh }); cover = st.kb ? Math.max(0, top + vh - H + ime + bar) : 0; const py = top + fit, ph = H - dock - kh - py; R = { pad: [0, py, W, ph], deck: H - dock - kh, ox: (W - 40) / 2, oy: py + ph * .45 };
     put('.pad', 0, py, W - 84, ph); put('.keys', 0, H - dock - kh, W, kh); put('.wheel', W - 78, py + 12, 66, ph - 24); put('.dock', 0, H - dock, W, dock); put('.drawer', 0, H - ime - bar, W, bar); }
   put('.scr', V.x, V.y, V.w, V.h); put('.open', R.ox - 43, R.oy - 43, 86, 86); if (view.z < fitZ()) view.z = fitZ(); if (!st.read && !st.kb && view.z <= 1) view.z = L ? fitZ() : 1; pan(view.x, view.y); sync();
+  // A turn of the phone changes the width, and the keys stay on the side they were on.
+  if ($('.keys', root).clientWidth !== keysWide) keysShow(onPower);
 }
 function step(dt) {
   if (!look) return; st.t += dt; st.tapT += dt; st.joined += dt;
-  if (st.holding) { st.hold += dt / .25; if (st.hold >= 1) { st.holding = false; st.hold = 0; buzz(20); N.unlock(); } } else st.hold = Math.max(0, st.hold - dt * 2.500);
+  if (st.holding) { st.hold += dt / .25; if (st.hold >= 1) { st.holding = false; st.hold = 0; buzz(20); N.connect(); } } else st.hold = Math.max(0, st.hold - dt * 2.500);
   if (st.link === 'join') st.joinT += dt;
   st.level = ease(st.level, st.mic ? st.heard : 0, dt, 18); if (tipT > 0 && (tipT -= dt) <= 0) $('.tip', root).classList.remove('up');
   $('.wheel i', root).style.backgroundPositionY = drum + 'px'; flush(); glideStep(dt);

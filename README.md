@@ -1,6 +1,7 @@
 # Backseat
 
 See and control your Linux laptop from your Android phone, hear the laptop's sound on it, and use it as the laptop's microphone.
+Swipe right on the shortcut keys to lock it, log it out or put it to sleep. The app asks for no fingerprint or PIN of its own.
 
 - `laptop/`: the laptop side (Rust), for wlroots-style Wayland desktops such as Hyprland and Sway.
 - `android/`: the phone app. `android-link/` is its side of the link, plain Kotlin.

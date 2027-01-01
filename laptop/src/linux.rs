@@ -66,6 +66,20 @@ fn run(program: &str, args: &[&str]) -> Result<()> {
     Ok(())
 }
 
+/// The user's graphical session. The service runs outside it, so it has to ask.
+fn desktop_session() -> Result<String> {
+    let user = std::env::var("USER").context("USER")?;
+    let out = host::command("loginctl")
+        .args(["show-user", &user, "--property=Display", "--value"])
+        .output()
+        .context("loginctl")?;
+    let id = String::from_utf8_lossy(&out.stdout).trim().to_string();
+    if !out.status.success() || id.is_empty() {
+        bail!("no desktop session to log out of");
+    }
+    Ok(id)
+}
+
 impl Desktop for Linux {
     fn notice(&self, text: &str) {
         log(text);
@@ -140,6 +154,9 @@ impl Desktop for Linux {
             Action::VolumeDown => run("wpctl", &["set-volume", SINK, "5%-"]),
             Action::VolumeMute => run("wpctl", &["set-mute", SINK, "toggle"]),
             Action::Lock => run("loginctl", &["lock-session"]),
+            // Ends the whole graphical session, whatever the compositor.
+            Action::LogOut => run("loginctl", &["terminate-session", &desktop_session()?]),
+            Action::Sleep => run("systemctl", &["suspend"]),
             Action::PlayPause => self.input()?.key("play_pause", 0),
             // The binding that shows the Scratch workspace.
             Action::Scratch => self.input()?.key("s", MOD_SUPER),

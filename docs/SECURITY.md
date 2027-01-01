@@ -145,8 +145,10 @@ To try the whole thing against a throwaway server:
 cargo test -p backseat -- --ignored`.
 
 ## Rules for the app
-- Ask for the fingerprint after 5 minutes away. While locked, close the whole
-  `Session`, so no clipboard or sound arrives and no mic runs.
+- No lock of the app's own, at the owner's wish: whoever holds the unlocked
+  phone controls the laptop. The phone's screen lock is the only guard.
+- After 5 minutes away, close the whole `Session`, so no clipboard or sound
+  arrives and no mic runs.
 - Make the phone's key in the Android Keystore, not exportable. Keep pairing
   data out of backups.
 - Stop the mic when the app leaves the screen, or show a lasting notification.

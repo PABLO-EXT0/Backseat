@@ -23,7 +23,7 @@ class MicService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, id: Int): Int {
-        if (intent?.action == STOP || !Remote.connected || Remote.locked) {
+        if (intent?.action == STOP || !Remote.connected || Remote.awayTooLong()) {
             Remote.micEnded(this)
             stopSelf()
             return START_NOT_STICKY
@@ -97,7 +97,7 @@ class MicService : Service() {
                 }
                 if (read == 0) continue
                 if (Remote.awayTooLong()) {
-                    mainExecutor.execute { Remote.lock(this@MicService) }
+                    mainExecutor.execute { Remote.close(this@MicService) }
                     break
                 }
                 if (!asCall) loudness.apply(chunk, read)
