@@ -80,6 +80,12 @@ async fn control_messages_reach_the_desktop_and_copies_come_back() {
         Msg::Action {
             action: Action::Lock,
         },
+        Msg::Action {
+            action: Action::LogOut,
+        },
+        Msg::Action {
+            action: Action::Sleep,
+        },
         Msg::Ping { id: 9 },
     ] {
         proto::write_msg(&mut phone, &msg).await.unwrap();
@@ -101,6 +107,8 @@ async fn control_messages_reach_the_desktop_and_copies_come_back() {
         "text héllo",
         "clipboard from phone",
         "Lock",
+        "LogOut",
+        "Sleep",
     ] {
         assert!(log.iter().any(|l| l == line), "{line} missing from {log:?}");
     }

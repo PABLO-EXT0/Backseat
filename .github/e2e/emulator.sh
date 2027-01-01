@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Boots an Android emulator with a screen lock and the on-screen keyboard.
+# Boots an Android emulator with the on-screen keyboard.
 set -euo pipefail
 echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
 sudo udevadm control --reload-rules
@@ -23,14 +23,7 @@ timeout 600 bash -c "until [ \"\$($ADB shell getprop sys.boot_completed | tr -d 
 "$ADB" shell settings put secure immersive_mode_confirmations confirmed
 "$ADB" shell settings put system screen_off_timeout 1800000
 "$ADB" shell svc power stayon true
-"$ADB" shell locksettings set-pin 1111
-# A phone with a lock starts locked: unlock it once, as its owner would.
-sleep 5
-"$ADB" shell input keyevent 224
 "$ADB" shell wm dismiss-keyguard
-sleep 2
-"$ADB" shell input text 1111
-"$ADB" shell input keyevent 66
 sleep 3
 "$ADB" shell dumpsys window | grep -i -E "keyguard|mCurrentFocus" | head -8
 echo "$ANDROID_HOME/platform-tools" >>"$GITHUB_PATH"

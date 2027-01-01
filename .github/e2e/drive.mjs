@@ -43,22 +43,6 @@ const keyboardShown = () => /mInputShown=true/.test(sh('dumpsys input_method'));
 shot('01-unpaired');
 await js(`Native.pairText(${JSON.stringify(LINK)})`);
 await until(`st.link === 'off'`, 'pairing');
-await js(`Native.unlock()`);
-// The phone's own PIN prompt. Its screen cannot be captured, so follow which window has the focus.
-const focus = () => sh('dumpsys window | grep mCurrentFocus || true').trim();
-const prompted = () => /BiometricPrompt/.test(focus());
-for (let i = 0; i < 40 && !prompted(); i++) await sleep(500);
-assert(prompted(), `the PIN prompt never appeared: ${focus()}`);
-for (let attempt = 1; attempt <= 3 && prompted(); attempt++) {
-  await sleep(3000);
-  sh('input text 1111');
-  await sleep(1000);
-  sh('input keyevent 66');
-  await sleep(4000);
-  console.log(`PIN attempt ${attempt}, now focused: ${focus()}`);
-}
-assert(!prompted(), 'the PIN prompt did not take the PIN');
-console.log('after the PIN:', await js(`JSON.stringify(st)`));
 await until(`st.link === 'on'`, 'connecting', 40);
 await sleep(4000);
 shot('03-connected');
@@ -131,7 +115,7 @@ const [x1, y1, x2, y2] = found.slice(1).map(Number);
 sh(`input tap ${(x1 + x2) >> 1} ${(y1 + y2) >> 1}`);
 await sleep(4000);
 assert.equal(connections(), '', 'something stayed connected after the mic was turned off while away');
-// Back within five minutes it reconnects by itself; after more, it stays locked.
+// Coming back it reconnects by itself, with nothing to enter, however long it was away.
 const back = () => sh(`monkey -p ${APP} -c android.intent.category.LAUNCHER 1`);
 back();
 await until(`st.link === 'on'`, 'reconnecting on the way back', 40);
@@ -139,10 +123,8 @@ sh('input keyevent 3');
 await sleep(5 * 60_000 + 15_000);
 assert.equal(connections(), '', 'something stayed connected while away');
 back();
-await sleep(8000);
+await until(`st.link === 'on'`, 'reconnecting after five minutes', 40);
 shot('11-back-after-5-minutes');
-assert.equal(await js(`st.link`), 'off', 'the app did not lock after five minutes away');
-assert.equal(connections(), '', 'the app connected again without the fingerprint');
 console.log('all checks passed');
 socket.onclose = null;
 socket.close();

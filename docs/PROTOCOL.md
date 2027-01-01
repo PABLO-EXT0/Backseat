@@ -44,7 +44,7 @@ From the phone: `point {x,y}` (0..1), `move {dx,dy}`, `button {button,down}`,
 `scroll {dx,dy}`, `text {text}`, `key {key,mods}`, `modifiers {mods}` (held until
 changed; 1 Shift, 2 Ctrl, 4 Alt, 8 Super), `clipboard {text}`, `window_at`,
 `action {action}` (`volume_up`, `volume_down`, `volume_mute`, `play_pause`,
-`lock`, `scratch`, `workspace_next`, `workspace_previous`), `ping {id}`.
+`lock`, `log_out`, `sleep`, `scratch`, `workspace_next`, `workspace_previous`), `ping {id}`.
 
 From the laptop: `clipboard {text}`, `window {x,y,width,height}`, `pong {id}`.
 

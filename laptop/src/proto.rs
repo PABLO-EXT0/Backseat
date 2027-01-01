@@ -50,6 +50,10 @@ pub enum Action {
     VolumeMute,
     PlayPause,
     Lock,
+    /// End the desktop session. Unsaved work is lost.
+    LogOut,
+    /// Suspend the laptop.
+    Sleep,
     /// Show or hide the Scratch workspace.
     Scratch,
     WorkspaceNext,
